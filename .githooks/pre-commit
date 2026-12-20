@@ -1,0 +1,10 @@
+#!/bin/sh
+# Refuses private notes, secrets, data and personal information before every commit.
+# Turned on once with:  git config core.hooksPath .githooks
+set -e
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+files=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$files" ] && exit 0
+# shellcheck disable=SC2086
+printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 python -I scripts/check_commit.py
