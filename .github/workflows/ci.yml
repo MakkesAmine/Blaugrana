@@ -59,5 +59,9 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: maven
+      - name: The shared test vectors are up to date
+        run: |
+          python3 scripts/gen_stadium_vectors.py
+          git diff --exit-code stadium/spec/vectors.json
       - run: chmod +x mvnw
       - run: ./mvnw -B verify

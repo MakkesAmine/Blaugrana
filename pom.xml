@@ -19,6 +19,8 @@
   <description>Real-time stadium ticketing demo (unofficial personal project; matches, prices and users are synthetic)</description>
 
   <modules>
+    <module>stadium-layout</module>
+    <module>stadium-db</module>
     <module>booking-api</module>
     <module>payment-sim</module>
     <module>ticket-worker</module>

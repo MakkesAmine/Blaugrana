@@ -1,0 +1,22 @@
+{
+  "name": "Estimated reconstruction of a 105,000-seat three-tier stadium",
+  "note": "Pitch size is the usual FIFA size; tiers, rows and row geometry are estimates calibrated to reach about 105,000 seats. They are not official plans.",
+  "pitch": { "length": 105.0, "width": 68.0 },
+  "sectors": [
+    { "side": "TRIBUNA", "count": 6 },
+    { "side": "GOL_NORD", "count": 8 },
+    { "side": "LATERAL", "count": 12 },
+    { "side": "GOL_SUD", "count": 8 },
+    { "side": "TRIBUNA", "count": 6 }
+  ],
+  "tiers": [
+    { "id": "LOWER",   "level": 1, "rows": 30, "offset": 7.0,  "rowDepth": 0.75, "baseHeight": 1.5,  "rise": 0.40, "seatWidth": 0.56, "aisleSeats": 4, "premium": false, "accessibleRows": 1, "accessiblePerSector": 2 },
+    { "id": "MIDDLE",  "level": 2, "rows": 32, "offset": 32.5, "rowDepth": 0.72, "baseHeight": 16.0, "rise": 0.45, "seatWidth": 0.56, "aisleSeats": 4, "premium": false, "accessibleRows": 1, "accessiblePerSector": 2 },
+    { "id": "PREMIUM", "level": 3, "rows": 8,  "offset": 57.0, "rowDepth": 0.90, "baseHeight": 32.0, "rise": 0.45, "seatWidth": 0.56, "aisleSeats": 4, "premium": true,  "accessibleRows": 0, "accessiblePerSector": 0 },
+    { "id": "UPPER",   "level": 4, "rows": 34, "offset": 65.7, "rowDepth": 0.70, "baseHeight": 38.0, "rise": 0.50, "seatWidth": 0.56, "aisleSeats": 4, "premium": false, "accessibleRows": 0, "accessiblePerSector": 0 }
+  ],
+  "phases": [
+    { "id": "TIERS_1_2", "tiers": ["LOWER", "MIDDLE"] },
+    { "id": "FULL",      "tiers": ["LOWER", "MIDDLE", "PREMIUM", "UPPER"] }
+  ]
+}
