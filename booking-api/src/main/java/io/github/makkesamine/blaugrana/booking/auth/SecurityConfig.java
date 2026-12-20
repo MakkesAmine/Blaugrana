@@ -29,7 +29,7 @@ public class SecurityConfig {
                 .csrf(ServerHttpSecurity.CsrfSpec::disable) // stateless API with bearer tokens; the refresh cookie is SameSite=Strict
                 .authorizeExchange(e -> e
                         .pathMatchers("/actuator/health/**", "/actuator/prometheus", "/api/auth/**", "/internal/payments/webhook").permitAll()
-                        .pathMatchers(org.springframework.http.HttpMethod.GET, "/api/matches/*/seats/**").permitAll()
+                        .pathMatchers(org.springframework.http.HttpMethod.GET, "/api/matches", "/api/matches/{id}", "/api/matches/*/seats/**").permitAll()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
                 .build();

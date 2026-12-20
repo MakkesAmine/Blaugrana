@@ -1,8 +1,56 @@
+import { api } from "./api/client";
+import { AuthProvider, useAuth } from "./auth/AuthContext";
+import { AuthForm } from "./pages/Login";
+import { Matches } from "./pages/Matches";
+import { MatchPage } from "./pages/MatchPage";
+import { Tickets } from "./pages/Tickets";
+import { Link, Router, useRoute } from "./router";
+
+function Header() {
+  const { user, ready } = useAuth();
+  return (
+    <header className="top">
+      <a className="skip" href="#main">Skip to content</a>
+      <Link to="/" className="brand">Blaugrana<span> unofficial demo</span></Link>
+      <nav aria-label="Main">
+        <Link to="/">Matches</Link>
+        <Link to="/tickets">My tickets</Link>
+        {ready && (user ? (
+          <>
+            <span className="who">{user.email}</span>
+            <button onClick={() => api.logout()}>Log out</button>
+          </>
+        ) : <Link to="/login">Log in</Link>)}
+      </nav>
+    </header>
+  );
+}
+
+function Page() {
+  const route = useRoute();
+  switch (route.name) {
+    case "matches": return <Matches />;
+    case "match": return <MatchPage id={Number(route.params.id)} key={route.params.id} />;
+    case "login": return <AuthForm mode="login" />;
+    case "register": return <AuthForm mode="register" />;
+    case "tickets": return <Tickets />;
+    default: return <><h1>Page not found</h1><p><Link to="/">Back to the matches</Link></p></>;
+  }
+}
+
 export function App() {
   return (
-    <main>
-      <h1>Blaugrana</h1>
-      <p>Unofficial personal project: a real-time stadium ticketing demo. Matches, prices and users are synthetic.</p>
-    </main>
+    <Router>
+      <AuthProvider>
+        <Header />
+        <main id="main" tabIndex={-1}>
+          <Page />
+        </main>
+        <footer>
+          Unofficial personal project, not affiliated with any football club. Matches, opponents, prices and users are synthetic; prices are
+          estimates. Payment is simulated.
+        </footer>
+      </AuthProvider>
+    </Router>
   );
 }

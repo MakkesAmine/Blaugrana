@@ -38,7 +38,7 @@ class OutboxKafkaIT extends FullInfraSupport {
     static class Config {
         @Bean @Primary PaymentGateway quietGateway() {
             return new PaymentGateway() {
-                public Mono<Void> requestPayment(String r, UUID o, int a) { return Mono.empty(); }
+                public Mono<Void> requestPayment(String r, UUID o, int a, String sc) { return Mono.empty(); }
                 public Mono<Void> refund(String r) { return Mono.empty(); }
             };
         }

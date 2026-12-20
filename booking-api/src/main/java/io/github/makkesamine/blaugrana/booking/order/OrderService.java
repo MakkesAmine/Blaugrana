@@ -37,8 +37,11 @@ public class OrderService {
     private final ReservationEngine engine;
     private final PaymentGateway gateway;
     private final OrderEvents events;
+    private final boolean demoScenarios;
 
-    public OrderService(DatabaseClient db, TransactionalOperator tx, ReservationEngine engine, PaymentGateway gateway, OrderEvents events) {
+    public OrderService(DatabaseClient db, TransactionalOperator tx, ReservationEngine engine, PaymentGateway gateway, OrderEvents events,
+            @org.springframework.beans.factory.annotation.Value("${blaugrana.payment.demo-scenarios:false}") boolean demoScenarios) {
+        this.demoScenarios = demoScenarios;
         this.db = db;
         this.tx = tx;
         this.engine = engine;
@@ -46,12 +49,12 @@ public class OrderService {
         this.events = events;
     }
 
-    public Mono<OrderView> create(UUID user, long matchId, String holdId, String idempotencyKey) {
+    public Mono<OrderView> create(UUID user, long matchId, String holdId, String idempotencyKey, String scenario) {
         String key = user + ":" + (idempotencyKey == null || idempotencyKey.isBlank() ? holdId : idempotencyKey);
-        return findByKey(key).map(OrderView::replay).switchIfEmpty(Mono.defer(() -> createNew(user, matchId, holdId, key)));
+        return findByKey(key).map(OrderView::replay).switchIfEmpty(Mono.defer(() -> createNew(user, matchId, holdId, key, demoScenarios ? scenario : null)));
     }
 
-    private Mono<OrderView> createNew(UUID user, long matchId, String holdId, String key) {
+    private Mono<OrderView> createNew(UUID user, long matchId, String holdId, String key, String scenario) {
         return db.sql("SELECT status, sale_opens_at <= now() AS open FROM match WHERE id = :m").bind("m", matchId)
                 .map(r -> r.get("status", String.class).equals("ON_SALE") && Boolean.TRUE.equals(r.get("open", Boolean.class)))
                 .one().filter(Boolean::booleanValue).switchIfEmpty(Mono.error(new MatchNotOnSale()))
@@ -73,7 +76,7 @@ public class OrderService {
                             .thenReturn(new OrderView(orderId, matchId, "CREATED", total,
                                     info.seats().stream().map(s -> new OrderView.Item(s, prices.get(s))).toList(), false));
                     return tx.transactional(write)
-                            .flatMap(view -> gateway.requestPayment(paymentRef, orderId, total)
+                            .flatMap(view -> gateway.requestPayment(paymentRef, orderId, total, scenario)
                                     .onErrorResume(e -> {
                                         log.warn("payment request failed for order {}: {}", orderId, e.toString());
                                         return Mono.empty();

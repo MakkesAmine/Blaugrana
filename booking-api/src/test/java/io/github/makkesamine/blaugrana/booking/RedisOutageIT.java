@@ -30,7 +30,7 @@ class RedisOutageIT extends FullInfraSupport {
     static class Quiet {
         @Bean @Primary PaymentGateway gateway() {
             return new PaymentGateway() {
-                public Mono<Void> requestPayment(String r, UUID o, int a) { return Mono.empty(); }
+                public Mono<Void> requestPayment(String r, UUID o, int a, String sc) { return Mono.empty(); }
                 public Mono<Void> refund(String r) { return Mono.empty(); }
             };
         }

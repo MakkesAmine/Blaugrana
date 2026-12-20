@@ -37,7 +37,7 @@ class OrderFlowIT extends FullInfraSupport {
     static class FakeGateway implements PaymentGateway {
         final List<String> payments = new CopyOnWriteArrayList<>();
         final List<String> refunds = new CopyOnWriteArrayList<>();
-        @Override public Mono<Void> requestPayment(String ref, UUID orderId, int amount) { payments.add(ref); return Mono.empty(); }
+        @Override public Mono<Void> requestPayment(String ref, UUID orderId, int amount, String scenario) { payments.add(ref); return Mono.empty(); }
         @Override public Mono<Void> refund(String ref) { refunds.add(ref); return Mono.empty(); }
     }
 

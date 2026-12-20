@@ -19,7 +19,7 @@ import reactor.core.publisher.Mono;
 @RestController
 public class OrderController {
 
-    public record CreateOrder(long matchId, String holdId) {}
+    public record CreateOrder(long matchId, String holdId, String paymentScenario) {}
 
     private final OrderService orders;
     private final RateLimiter limiter;
@@ -34,7 +34,7 @@ public class OrderController {
             @RequestHeader(value = "Idempotency-Key", required = false) String key) {
         UUID user = UUID.fromString(jwt.getSubject());
         return limiter.check("order", user.toString(), 10, Duration.ofMinutes(1))
-                .then(orders.create(user, body.matchId(), body.holdId(), key))
+                .then(orders.create(user, body.matchId(), body.holdId(), key, body.paymentScenario()))
                 .map(v -> ResponseEntity.status(v.replayed() ? HttpStatus.OK : HttpStatus.CREATED).body(v));
     }
 
