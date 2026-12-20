@@ -35,6 +35,8 @@ public final class Seeder {
         "Cadi Rovers", "Garraf Athletic", "Ter Valley", "Segre Wanderers", "Besos Town", "Cardener FC",
         "Foix Albion", "Gaia United", "Anoia City", "Baix Sport", "Maresme FC", "Penedes Rovers", "Delta Athletic", "Emporda FC"};
     static final Instant FIRST_KICKOFF = Instant.parse("2027-01-10T20:00:00Z");
+    /** Tickets of every match of the season are on sale from this date. */
+    static final Instant SALE_OPENS = Instant.parse("2026-12-01T09:00:00Z");
 
     private Seeder() {}
 
@@ -132,7 +134,7 @@ public final class Seeder {
                 ps.setString(2, "Blaugrana");
                 ps.setString(3, OPPONENTS[i]);
                 ps.setTimestamp(4, Timestamp.from(kickoff));
-                ps.setTimestamp(5, Timestamp.from(kickoff.minus(30, ChronoUnit.DAYS)));
+                ps.setTimestamp(5, Timestamp.from(SALE_OPENS));
                 ps.setString(6, cls);
                 try (var rs = ps.executeQuery()) {
                     rs.next();

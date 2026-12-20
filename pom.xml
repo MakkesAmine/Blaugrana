@@ -20,6 +20,7 @@
 
   <modules>
     <module>stadium-layout</module>
+    <module>common</module>
     <module>stadium-db</module>
     <module>booking-api</module>
     <module>payment-sim</module>
