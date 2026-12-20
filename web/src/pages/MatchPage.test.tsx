@@ -77,6 +77,13 @@ describe("MatchPage", () => {
     expect(sessionStorage.getItem("hold:1")).toBeNull(); // nothing is left behind to show as "held for you" later
   });
 
+  it("without WebGL, says so and offers the complete seat list", async () => {
+    routes();
+    open();
+    expect(await screen.findByText(/cannot draw the 3D stadium/)).toBeTruthy();
+    expect(await seatButton(1)).toBeTruthy();
+  });
+
   it("shows a seat taken by someone else, live, as unavailable", async () => {
     routes();
     open();

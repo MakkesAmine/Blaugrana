@@ -39,3 +39,4 @@ assets-private/
 # Docker volumes and local data
 .data/
 .jqwik-database
+__pycache__/

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { Hold, MatchDetail, OrderView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
@@ -9,6 +9,10 @@ import { useNavigate } from "../router";
 import { useSeatFeed } from "../seats/useSeatFeed";
 import { seatIndex, SIDE_LABEL, TIER_LABEL } from "../stadium";
 import { SOLD } from "../seats/seatState";
+import { webglAvailable } from "../three/support";
+
+// the 3D code is large: it is loaded only when the 3D map is shown
+const StadiumView = lazy(() => import("../three/StadiumView"));
 
 interface SavedHold extends Hold {
   seatIds: number[];
@@ -44,6 +48,8 @@ export function MatchPage({ id }: { id: number }) {
   const [scenario, setScenario] = useState("");
   const orderKey = useRef(crypto.randomUUID());
   const demo = new URLSearchParams(window.location.search).has("demo");
+  const canDraw3d = useMemo(webglAvailable, []);
+  const [view, setView] = useState<"3d" | "list">(() => (canDraw3d && new URLSearchParams(window.location.search).get("view") !== "list" ? "3d" : "list"));
 
   useEffect(() => {
     api.get<MatchDetail>(`/api/matches/${id}`).then(setMatch, () => setMessage("This match could not be loaded."));
@@ -149,7 +155,24 @@ export function MatchPage({ id }: { id: number }) {
         <span className={`live ${feed.status}`} role="status">{feed.status === "live" ? "● Live availability" : feed.status === "connecting" ? "Connecting…" : "Reconnecting…"}</span>
       </p>
       <div className="layout">
-        <SeatPicker index={index} states={feed.states} version={feed.version} selected={selected} held={hold?.seatIds ?? []} prices={prices} onToggle={toggle} />
+        <div>
+          {canDraw3d ? (
+            <div className="view-switch" role="group" aria-label="How to choose seats">
+              <button aria-pressed={view === "3d"} onClick={() => setView("3d")}>3D stadium</button>
+              <button aria-pressed={view === "list"} onClick={() => setView("list")}>Seat list</button>
+            </div>
+          ) : (
+            <p className="hint">Your browser cannot draw the 3D stadium, so the seat list is shown. It offers every seat.</p>
+          )}
+          {view === "3d" && canDraw3d ? (
+            <Suspense fallback={<p role="status">Loading the 3D stadium…</p>}>
+              <StadiumView states={feed.states} version={feed.version} selected={selected} held={hold?.seatIds ?? []} prices={prices}
+                onToggle={toggle} onSwitchToList={() => setView("list")} />
+            </Suspense>
+          ) : (
+            <SeatPicker index={index} states={feed.states} version={feed.version} selected={selected} held={hold?.seatIds ?? []} prices={prices} onToggle={toggle} />
+          )}
+        </div>
         <aside className="cart" aria-labelledby="cart-title">
           <h2 id="cart-title">{hold ? "Your reservation" : "Your selection"}</h2>
           {message && <p role="alert" className="notice">{message}</p>}
