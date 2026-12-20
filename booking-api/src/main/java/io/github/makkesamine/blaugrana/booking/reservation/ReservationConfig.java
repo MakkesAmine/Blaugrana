@@ -37,6 +37,12 @@ public class ReservationConfig {
     }
 
     @Bean
+    io.github.makkesamine.blaugrana.booking.seats.SeatFeedService seatFeedService(ReactiveStringRedisTemplate redis, int seatCount,
+            @org.springframework.beans.factory.annotation.Value("${blaugrana.seats.heartbeat:PT15S}") java.time.Duration heartbeat) {
+        return new io.github.makkesamine.blaugrana.booking.seats.SeatFeedService(redis, seatCount, heartbeat);
+    }
+
+    @Bean
     ExpirySweeper expirySweeper(ReactiveStringRedisTemplate redis, ReservationEngine engine, ReservationProperties props) {
         return new ExpirySweeper(redis, engine, props);
     }
