@@ -73,6 +73,10 @@ describe("MatchPage", () => {
     expect(await screen.findByRole("heading", { name: "Your reservation" })).toBeTruthy();
     expect(screen.getByRole("timer").textContent).toMatch(/^[78]:\d\d$/);
     await userEvent.click(screen.getByRole("button", { name: /^Pay/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Tap to pay (simulated)" }));
+    expect(await screen.findByText("Approved")).toBeTruthy();
+    expect(screen.getByLabelText("Receipt").textContent).toContain("€347");
+    await userEvent.click(screen.getByRole("button", { name: "See my tickets" }));
     await waitFor(() => expect(window.location.pathname).toBe("/tickets"));
     expect(sessionStorage.getItem("hold:1")).toBeNull(); // nothing is left behind to show as "held for you" later
   });
@@ -111,8 +115,24 @@ describe("MatchPage", () => {
     await userEvent.click(await seatButton(1));
     await userEvent.click(screen.getByRole("button", { name: "Reserve these seats" }));
     await userEvent.click(await screen.findByRole("button", { name: /^Pay/ }));
-    expect((await screen.findByRole("alert")).textContent).toContain("not accepted");
+    await userEvent.click(screen.getByRole("button", { name: "Tap to pay (simulated)" }));
+    expect(await screen.findByText("Refused")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("not accepted");
+    expect(screen.queryByLabelText("Receipt")).toBeNull();
     expect(screen.queryByRole("timer")).toBeNull();
+  });
+
+  it("never shows a success when the bank does not answer", async () => {
+    routes({ "POST /api/orders": () => json(201, { id: "o1", matchId: 1, status: "EXPIRED", totalCents: 34700, items: [] }) });
+    open();
+    await userEvent.click(await seatButton(1));
+    await userEvent.click(screen.getByRole("button", { name: "Reserve these seats" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Pay/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Tap to pay (simulated)" }));
+    expect(await screen.findByText("No answer")).toBeTruthy();
+    expect(screen.queryByText("Approved")).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("asks a visitor who is not logged in to log in before reserving", async () => {

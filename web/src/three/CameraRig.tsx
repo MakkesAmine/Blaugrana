@@ -12,7 +12,10 @@ export interface View {
   fixed: boolean;
 }
 
-export const OVERVIEW: View = { position: [0, 175, 285], target: [0, 4, 6], fov: 42, fixed: false };
+export const OVERVIEW: View = { position: [0, 232, 232], target: [0, 0, 14], fov: 42, fixed: false };
+
+/** From the plaza, to see the facade and the entrances. */
+export const OUTSIDE: View = { position: [210, 105, 355], target: [0, 26, 0], fov: 40, fixed: false };
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -56,7 +59,7 @@ export function CameraRig({ view, instant }: { view: View; instant: boolean }) {
       enablePan={!view.fixed}
       enableZoom={!view.fixed}
       minDistance={view.fixed ? 0.01 : 8}
-      maxDistance={420}
+      maxDistance={620}
       maxPolarAngle={Math.PI * 0.49}
       rotateSpeed={view.fixed ? -0.35 : 0.7}
     />

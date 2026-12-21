@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api, ApiError } from "../api/client";
+import { Emblem } from "../brand/Emblem";
+import { Photo } from "../brand/Photo";
 import { Link, useNavigate } from "../router";
 
 function nextPath(): string {
@@ -37,6 +39,12 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   }
 
   return (
+    <div className="auth">
+    <div className="auth-side" aria-hidden="true">
+      <Photo name={register ? "web/messi-2012-c.jpg" : "web/messi-2012-b.jpg"} />
+      <Emblem size={132} />
+      <p>{register ? "Become a culer. Every ticket in your pocket." : "Your seats are waiting, culer."}</p>
+    </div>
     <form onSubmit={submit} className="form" aria-labelledby="form-title">
       <h1 id="form-title">{register ? "Create an account" : "Log in"}</h1>
       {error && <p role="alert" className="notice">{error}</p>}
@@ -55,5 +63,6 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         {register ? <>Already have an account? <Link to={`/login${window.location.search}`}>Log in</Link></> : <>New here? <Link to={`/register${window.location.search}`}>Create an account</Link></>}
       </p>
     </form>
+    </div>
   );
 }

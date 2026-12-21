@@ -1,4 +1,6 @@
 import { api } from "./api/client";
+import { Emblem } from "./brand/Emblem";
+import { Photo } from "./brand/Photo";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { AuthForm } from "./pages/Login";
 import { Matches } from "./pages/Matches";
@@ -8,22 +10,40 @@ import { Link, Router, useRoute } from "./router";
 
 function Header() {
   const { user, ready } = useAuth();
+  const { name } = useRoute();
+  const current = (route: string) => (name === route ? ("page" as const) : undefined);
   return (
     <header className="top">
       <a className="skip" href="#main">Skip to content</a>
-      <Link to="/" className="brand">Blaugrana<span> unofficial demo</span></Link>
+      <Link to="/" className="brand"><Emblem /><b>Blaugrana</b></Link>
       <nav aria-label="Main">
-        <Link to="/">Matches</Link>
-        <Link to="/tickets">My tickets</Link>
-        {ready && (user ? (
+        {ready && !user && (
           <>
-            <span className="who">{user.email}</span>
-            <button onClick={() => api.logout()}>Log out</button>
+            <Link to="/login" className="nav-btn" aria-current={current("login")}>Log in</Link>
+            <Link to="/register" className="nav-btn gold" aria-current={current("register")}>Join the culers</Link>
           </>
-        ) : <Link to="/login">Log in</Link>)}
+        )}
+        {ready && user && (
+          <>
+            <Link to="/" className="nav-btn" aria-current={current("matches")}>Matches</Link>
+            <Link to="/tickets" className="nav-btn" aria-current={current("tickets")}>My tickets</Link>
+            <span className="culer">
+              <i aria-hidden="true">{user.email.charAt(0).toUpperCase()}</i>
+              <span><b>Hola, culer</b><small>{user.email}</small></span>
+            </span>
+            <button className="logout" onClick={() => api.logout()}>Log out</button>
+          </>
+        )}
       </nav>
     </header>
   );
+}
+
+/** A faint photograph behind the inner pages. */
+function Backdrop() {
+  const { name } = useRoute();
+  const file = name === "match" ? "inside-screens.webp" : name === "tickets" ? "web/messi-2009.jpg" : name === "matches" ? null : "outside-night.webp";
+  return file ? <Photo key={file} name={file} className="backdrop" /> : null;
 }
 
 function Page() {
@@ -43,6 +63,7 @@ export function App() {
     <Router>
       <AuthProvider>
         <Header />
+        <Backdrop />
         <main id="main" tabIndex={-1}>
           <Page />
         </main>

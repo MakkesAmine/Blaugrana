@@ -40,3 +40,6 @@ assets-private/
 .data/
 .jqwik-database
 __pycache__/
+
+# optional private logo, shown locally only
+web/public/local/

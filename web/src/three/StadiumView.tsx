@@ -5,8 +5,10 @@ import { money } from "../format";
 import { defaultSpec, type Seat } from "../stadium/layout";
 import { SeatPicker3D } from "../stadium/picking";
 import { SIDE_LABEL, TIER_LABEL, seatIndex } from "../stadium";
-import { CameraRig, OVERVIEW, type View } from "./CameraRig";
+import { CameraRig, OUTSIDE, OVERVIEW, type View } from "./CameraRig";
 import { lightMode } from "./support";
+import { loadMosaic } from "./mosaic";
+import type { Palette } from "./colors";
 import { StadiumScene } from "./StadiumScene";
 import { registerStudy } from "./study";
 
@@ -84,15 +86,29 @@ export default function StadiumView({ states, version, selected, held, prices, o
   const light = useMemo(lightMode, []);
   const reducedMotion = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const [night, setNight] = useState(false);
+  const [palette, setPalette] = useState<Palette>("club");
   const [hovered, setHovered] = useState<Seat | null>(null);
   const [fromSeat, setFromSeat] = useState<number | null>(null);
+  const [outside, setOutside] = useState(false);
+  const [crowd, setCrowd] = useState(false);
+  const [mosaic, setMosaic] = useState<Map<number, string>>();
+  useEffect(() => {
+    let alive = true;
+    void loadMosaic(index.seats, "/local/crest.svg").then((m) => alive && setMosaic(m));
+    return () => { alive = false; };
+  }, [index]);
   const [instant, setInstant] = useState(true);
   const pointer = useRef({ x: 0, y: 0 });
   const [, tick] = useState(0);
 
   const lastChosen = selected.at(-1) ?? held.at(-1) ?? null;
+  // looking from a seat, that seat is not drawn enlarged in front of the eyes
+  const marked = useMemo(() => (fromSeat ? selected.filter((id) => id !== fromSeat) : selected), [selected, fromSeat]);
+  const mine = useMemo(() => (fromSeat ? held.filter((id) => id !== fromSeat) : held), [held, fromSeat]);
+  const viewer = fromSeat ? (index.byId(fromSeat) ?? null) : null;
   const view: View = useMemo(() => {
     const s = fromSeat ? index.byId(fromSeat) : null;
+    if (!s && outside) return OUTSIDE;
     if (!s) {
       // a narrow screen sees less to the sides: stand further back so the whole stadium fits
       const k = window.innerWidth < 700 ? 1.9 : 1;
@@ -103,7 +119,7 @@ export default function StadiumView({ states, version, selected, held, prices, o
     const n = Math.hypot(...to);
     const near: [number, number, number] = [pos[0] + (to[0] / n) * 0.02, pos[1] + (to[1] / n) * 0.02, pos[2] + (to[2] / n) * 0.02];
     return { position: pos, target: near, fov: 68, fixed: true };
-  }, [fromSeat, index]);
+  }, [fromSeat, outside, index]);
 
   useEffect(() => {
     const t = setTimeout(() => setInstant(false), 200); // the very first view is placed at once, the next ones fly
@@ -128,11 +144,14 @@ export default function StadiumView({ states, version, selected, held, prices, o
         offers every seat.
       </p>
       <div className="toolbar" role="toolbar" aria-label="3D map controls">
-        <button onClick={() => setFromSeat(null)} disabled={!fromSeat}>Overview</button>
+        <button onClick={() => { setFromSeat(null); setOutside(false); }} disabled={!fromSeat && !outside}>Overview</button>
+        <button onClick={() => { setFromSeat(null); setOutside(true); }} aria-pressed={outside && !fromSeat}>Outside</button>
         <button onClick={() => lastChosen && setFromSeat(lastChosen)} disabled={!lastChosen} title="Look at the pitch from the seat you chose">
           View from my seat
         </button>
         <button onClick={() => setNight((n) => !n)} aria-pressed={night}>{night ? "Night" : "Day"}</button>
+        <button onClick={() => setPalette((p) => (p === "club" ? "status" : "club"))} aria-pressed={palette === "status"}>Availability colours</button>
+        <button onClick={() => setCrowd((c) => !c)} aria-pressed={crowd} title="Fill the stands with supporters. Availability is hidden while it is on.">Match day</button>
         <button onClick={onSwitchToList}>Seat list</button>
       </div>
       <div className="canvas-wrap" onPointerMove={(e) => { pointer.current = { x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY }; if (hovered) tick((n) => n + 1); }}>
@@ -144,20 +163,27 @@ export default function StadiumView({ states, version, selected, held, prices, o
           aria-hidden="true"
         >
           <group rotation={[-Math.PI / 2, 0, 0]}>
-            <StadiumScene seats={index.seats} states={states} version={version} selected={selected} held={held} night={night}
-              simple={light} reducedMotion={reducedMotion} hovered={hovered} />
+            <StadiumScene seats={index.seats} states={states} version={version} selected={marked} held={mine} night={night}
+              simple={light} reducedMotion={reducedMotion} hovered={hovered} palette={palette} pins={!fromSeat && !outside} fullRoof={outside || fromSeat !== null} crowd={crowd} viewer={viewer} mosaic={mosaic} />
           </group>
           <CameraRig view={view} instant={instant} />
           <StudyHook picker={picker} seats={index.seats} />
-          <PointerLayer picker={picker} onHover={onHover} onClick={onToggle} />
+          {(!outside || fromSeat !== null) && <PointerLayer picker={picker} onHover={onHover} onClick={onToggle} />}
         </Canvas>
-        {hovered && (
+        {hovered && !outside && (
           <div className="tip" aria-hidden="true" style={{ left: pointer.current.x + 14, top: pointer.current.y + 14 }}>
             {label} · {money(prices.get(hovered.zone) ?? 0)} · {["available", "held by someone else", "sold", "not on sale"][states[hovered.index + 1] ?? 0]}
           </div>
         )}
         {fromSeat && <p className="seatview-note">Looking from your seat. Drag to look around, press Esc to leave.</p>}
       </div>
+      <ul className="legend map-legend" aria-label="Seat colours on the map">
+        <li><i style={{ background: palette === "club" ? "linear-gradient(90deg,#0d5bb5 50%,#b0104e 50%)" : "#3f86ff" }} />Available</li>
+        <li><i style={{ background: "#ff8a1f" }} />Held by someone else</li>
+        <li><i style={{ background: palette === "club" ? "#6e7384" : "#232a4d" }} />Sold</li>
+        <li><i style={{ background: "#ffffff" }} />Your choice</li>
+        <li><i style={{ background: "#2cff9a" }} />Held for you</li>
+      </ul>
     </section>
   );
 }

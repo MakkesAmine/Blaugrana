@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { api, ApiError } from "../api/client";
 import type { Hold, MatchDetail, OrderView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { PaymentTerminal, type PayStage, type Receipt } from "../checkout/PaymentTerminal";
 import { Countdown } from "../components/Countdown";
 import { MAX_SEATS, SeatPicker } from "../components/SeatPicker";
 import { matchDate, money } from "../format";
@@ -44,7 +45,9 @@ export function MatchPage({ id }: { id: number }) {
   const [selected, setSelected] = useState<number[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [paying, setPaying] = useState(false);
+  // the terminal keeps its own copy of what was bought: the reservation is gone once it is paid
+  const [checkout, setCheckout] = useState<{ stage: PayStage; receipt: Receipt } | null>(null);
+  const paying = checkout?.stage === "processing" || checkout?.stage === "slow";
   const [scenario, setScenario] = useState("");
   const orderKey = useRef(crypto.randomUUID());
   const demo = new URLSearchParams(window.location.search).has("demo");
@@ -115,34 +118,54 @@ export function MatchPage({ id }: { id: number }) {
     }
   }
 
+  const seatLabel = (seatId: number) => {
+    const seat = index.byId(seatId)!;
+    return `${TIER_LABEL[seat.tier]}, ${SIDE_LABEL[seat.side]} ${seat.sector}, row ${seat.row}, seat ${seat.number}`;
+  };
+
+  function openTerminal() {
+    if (!hold || !match) return;
+    setMessage("");
+    setCheckout({
+      stage: "ready",
+      receipt: {
+        orderId: "", title: `${match.home} vs ${match.away}`, when: matchDate(match.kickoff), totalCents: total,
+        lines: hold.seatIds.map((s) => ({ label: seatLabel(s), cents: priceOf(s) })),
+      },
+    });
+  }
+
   async function pay() {
     if (!hold) return;
-    setPaying(true);
-    setMessage("");
+    const show = (stage: PayStage, orderId = "") => setCheckout((c) => c && { stage, receipt: { ...c.receipt, orderId } });
+    show("processing");
     try {
       let order = await api.post<OrderView>("/api/orders", { matchId: id, holdId: hold.holdId, paymentScenario: scenario || undefined }, { "Idempotency-Key": orderKey.current });
       for (let i = 0; i < 90 && order.status === "CREATED"; i++) {
+        if (i === 4) show("slow");
         await new Promise((r) => setTimeout(r, 1000));
         order = await api.get<OrderView>(`/api/orders/${order.id}`);
       }
       if (order.status === "PAID") {
         updateHold(null);
-        navigate("/tickets");
+        show("approved", order.id);
       } else if (order.status === "CREATED") {
-        setMessage("The payment is taking longer than usual. Your seats stay held; check My tickets in a moment.");
+        show("pending");
       } else {
         updateHold(null);
         setMessage("The payment was not accepted, so your seats were released. You can choose them again and retry.");
+        show(order.status === "EXPIRED" ? "expired" : "refused");
       }
     } catch (e) {
       explain(e);
-    } finally {
-      setPaying(false);
+      show("error");
     }
   }
 
   const expired = useCallback(() => {
     updateHold(null);
+    // a terminal still waiting for the tap has nothing left to pay
+    setCheckout((c) => (c?.stage === "ready" ? null : c));
     setMessage("Your seats were released because the time ran out.");
   }, [updateHold]);
 
@@ -197,7 +220,7 @@ export function MatchPage({ id }: { id: number }) {
                   </select>
                 </label>
               )}
-              <button className="primary" onClick={pay} disabled={paying}>{paying ? "Waiting for the payment…" : `Pay ${money(total)}`}</button>
+              <button className="primary" onClick={openTerminal} disabled={paying}>Pay {money(total)}</button>
               <button onClick={extend} disabled={paying}>Add 4 minutes</button>
               <button onClick={release} disabled={paying}>Release the seats</button>
             </>
@@ -209,6 +232,10 @@ export function MatchPage({ id }: { id: number }) {
           <p className="hint">Payment is simulated: no real money is ever taken.</p>
         </aside>
       </div>
+      {checkout && (
+        <PaymentTerminal stage={checkout.stage} amountCents={checkout.receipt.totalCents} receipt={checkout.receipt}
+          onTap={pay} onClose={() => setCheckout(null)} onTickets={() => navigate("/tickets")} />
+      )}
     </>
   );
 }

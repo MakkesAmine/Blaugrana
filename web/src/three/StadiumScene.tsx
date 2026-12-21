@@ -1,10 +1,12 @@
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { Color, DoubleSide } from "three";
-import { outerOffset } from "../stadium/geometry";
 import { defaultSpec, type Seat } from "../stadium/layout";
 import { SeatInstances } from "./SeatInstances";
-import { facadeGeometry, roofGeometry, terraceGeometry } from "./terraces";
+import { terraceGeometry } from "./terraces";
+import { Crowd } from "./Crowd";
+import { Scenery } from "./Scenery";
+import type { Palette } from "./colors";
 import { pitchTexture } from "./pitchTexture";
 
 interface Props {
@@ -17,61 +19,55 @@ interface Props {
   simple: boolean;
   reducedMotion: boolean;
   hovered: Seat | null;
-}
-
-function Floodlight({ x, y, night }: { x: number; y: number; night: boolean }) {
-  return (
-    <group position={[x, y, 0]}>
-      <mesh position={[0, 0, 28]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.6, 1, 56, 8]} /><meshLambertMaterial color="#9aa3b8" /></mesh>
-      <mesh position={[0, 0, 57]}><boxGeometry args={[7, 1.5, 4]} /><meshBasicMaterial color={night ? "#fff6d6" : "#8d95ab"} /></mesh>
-      {night && <pointLight position={[0, 0, 55]} intensity={1.1e5} decay={2} color="#fff1cf" />}
-    </group>
-  );
+  palette: Palette;
+  pins: boolean;
+  fullRoof: boolean;
+  crowd: boolean;
+  viewer: Seat | null;
+  mosaic?: Map<number, string>;
 }
 
 /** The whole stadium, built from the same parameters as the seat list and the server. */
-export function StadiumScene({ seats, states, version, selected, held, night, simple, reducedMotion, hovered }: Props) {
+export function StadiumScene({ seats, states, version, selected, held, night, simple, reducedMotion, hovered, palette, pins, fullRoof, crowd, viewer, mosaic }: Props) {
   const { scene, invalidate } = useThree();
   const spec = defaultSpec;
   const { length, width } = spec.pitch;
   const terraces = useMemo(() => spec.tiers.map((t) => terraceGeometry(t, length, width)), [spec, length, width]);
-  const facade = useMemo(() => facadeGeometry(spec), [spec]);
-  const roof = useMemo(() => roofGeometry(spec), [spec]);
   const grass = useMemo(() => pitchTexture(length, width), [length, width]);
-  const reach = outerOffset(spec) + 25;
 
   useEffect(() => {
-    scene.background = new Color(night ? "#060a18" : "#8fb8e8");
+    scene.background = new Color(night ? "#1b2560" : "#dcebfa");
     invalidate();
   }, [night, scene, invalidate]);
 
   return (
     <>
-      <hemisphereLight args={[night ? "#31407a" : "#dbe9ff", night ? "#0a0d1c" : "#8b93a8", night ? 0.9 : 1.7]} />
-      <directionalLight position={[90, 60, 140]} intensity={night ? 0.15 : 2.1} />
-      <fog attach="fog" args={[night ? "#060a18" : "#8fb8e8", 380, 760]} />
+      {/* by day a warm low sun and a cool sky; by night the roof lamps light the bowl from above the pitch */}
+      <hemisphereLight args={[night ? "#8fa0e0" : "#d6e8ff", night ? "#20264a" : "#9a917f", night ? 1.6 : 1.5]} />
+      <directionalLight position={night ? [0, 0, 160] : [120, -90, 130]} intensity={night ? 2.0 : 2.2} color={night ? "#f2f5ff" : "#fff0d4"} />
+      <fog attach="fog" args={[night ? "#1b2560" : "#dcebfa", 420, 900]} />
 
-      {/* ground */}
-      <mesh position={[0, 0, -0.05]}><planeGeometry args={[1200, 1200]} /><meshLambertMaterial color={night ? "#10142a" : "#7d8794"} /></mesh>
-      {/* grass border and pitch */}
-      <mesh position={[0, 0, 0]}><planeGeometry args={[length + 12, width + 12]} /><meshLambertMaterial color={night ? "#1b4f27" : "#2c7a33"} /></mesh>
-      <mesh position={[0, 0, 0.03]}><planeGeometry args={[length, width]} /><meshLambertMaterial map={grass} color={night ? "#e6ffe9" : "#ffffff"} /></mesh>
-      {[-1, 1].map((s) => (
-        <group key={s} position={[s * (length / 2), 0, 0]}>
-          <mesh position={[0, 0, 2.2]}><boxGeometry args={[0.15, 7.32, 0.15]} /><meshBasicMaterial color="#f4f4f4" /></mesh>
-        </group>
-      ))}
+      <Scenery spec={spec} night={night} simple={simple} fullRoof={fullRoof} />
+      {crowd && <Crowd seats={seats} viewer={viewer} mosaic={mosaic} />}
+      <mesh position={[0, 0, 0.03]}><planeGeometry args={[length, width]} /><meshLambertMaterial map={grass} color="#ffffff" /></mesh>
 
-      {/* terraces, wall and canopy */}
+      {/* stepped concrete, shaded once in its vertex colours */}
       {terraces.map((g, i) => (
-        <mesh key={i} geometry={g}><meshLambertMaterial color={i % 2 ? "#8e94a6" : "#9aa0b1"} side={DoubleSide} /></mesh>
+        <mesh key={i} geometry={g}><meshLambertMaterial vertexColors color={i % 2 ? "#b4b0a8" : "#c6c2ba"} side={DoubleSide} /></mesh>
       ))}
-      <mesh geometry={facade}><meshLambertMaterial color={night ? "#232a48" : "#b9bfcc"} side={DoubleSide} /></mesh>
-      <mesh geometry={roof} renderOrder={2}>
-        <meshLambertMaterial color={night ? "#1a2040" : "#d8dde8"} transparent opacity={0.28} side={DoubleSide} depthWrite={false} />
-      </mesh>
 
-      <SeatInstances seats={seats} states={states} version={version} selected={selected} held={held} simple={simple} reducedMotion={reducedMotion} />
+      <SeatInstances seats={seats} states={states} version={version} selected={selected} held={held} simple={simple} reducedMotion={reducedMotion} palette={palette} mosaic={mosaic} />
+
+      {/* a pin above each of my seats: a single seat is less than a pixel from the overview */}
+      {pins && [...selected.map((id) => [id, "#ffffff"] as const), ...held.map((id) => [id, "#2cff9a"] as const)].map(([id, color]) => {
+        const s = seats[id - 1];
+        return s && (
+          <group key={id} position={[s.x, s.y, s.z]}>
+            <mesh position={[0, 0, 6]} rotation={[-Math.PI / 2, 0, 0]}><coneGeometry args={[2, 5, 12]} /><meshBasicMaterial color={color} toneMapped={false} /></mesh>
+            <mesh position={[0, 0, 9.4]}><sphereGeometry args={[2.2, 12, 8]} /><meshBasicMaterial color={color} toneMapped={false} /></mesh>
+          </group>
+        );
+      })}
 
       {hovered && (
         <mesh position={[hovered.x, hovered.y, hovered.z + 0.5]} rotation={[0, 0, Math.atan2(-hovered.nx, hovered.ny)]}>
@@ -80,9 +76,6 @@ export function StadiumScene({ seats, states, version, selected, held, night, si
         </mesh>
       )}
 
-      {[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([sx, sy]) => (
-        <Floodlight key={`${sx}${sy}`} x={sx! * (length / 2 + reach * 0.62)} y={sy! * (width / 2 + reach * 0.62)} night={night} />
-      ))}
     </>
   );
 }

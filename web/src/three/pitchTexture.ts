@@ -12,6 +12,17 @@ export function pitchTexture(length = 105, width = 68): CanvasTexture {
     c.fillStyle = i % 2 ? "#2f7d34" : "#3a8c3f";
     c.fillRect((i * canvas.width) / stripes, 0, canvas.width / stripes + 1, canvas.height);
   }
+  // cross-cut bands and grain, so the grass does not look painted flat (seeded: the same every time)
+  for (let j = 0; j < 8; j += 2) {
+    c.fillStyle = "rgba(255,255,255,0.045)";
+    c.fillRect(0, (j * canvas.height) / 8, canvas.width, canvas.height / 8);
+  }
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 90000; i++) {
+    c.fillStyle = random() > 0.5 ? "rgba(190,255,150,0.09)" : "rgba(0,40,10,0.12)";
+    c.fillRect(random() * canvas.width, random() * canvas.height, 2, 5);
+  }
   c.strokeStyle = "rgba(255,255,255,0.92)";
   c.lineWidth = 0.14 * ppm * 1.6;
   const X = (m: number) => (m + length / 2) * ppm;
