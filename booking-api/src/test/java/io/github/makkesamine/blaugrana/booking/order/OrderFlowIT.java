@@ -56,6 +56,7 @@ class OrderFlowIT extends FullInfraSupport {
     @Autowired FakeGateway gateway;
     @Autowired MeterRegistry meters;
     @Autowired OrderEvents events;
+    @Autowired io.github.makkesamine.blaugrana.booking.pass.SeasonPassService passes;
 
     TestApi api;
 
@@ -178,7 +179,7 @@ class OrderFlowIT extends FullInfraSupport {
     void aPaymentThatArrivesAfterTheOrderExpiredIsRefunded() {
         var alice = api.register();
         UUID order = api.orderId(alice, MATCH, api.holdId(alice, MATCH, 161));
-        new OrderMaintenance(db, tx, engine, events, Duration.ZERO).expireStaleOrders().block();
+        new OrderMaintenance(db, tx, engine, events, Duration.ZERO, passes).expireStaleOrders().block();
         api.getOrder(alice, order).expectBody().jsonPath("$.status").isEqualTo("EXPIRED");
         assertThat(engine.seatState(MATCH, 161).block()).isZero();
         api.webhook(pay(order, "evt-" + UUID.randomUUID(), "SUCCEEDED", total(order))).expectBody().jsonPath("$.result").isEqualTo("REFUNDED");
@@ -190,13 +191,13 @@ class OrderFlowIT extends FullInfraSupport {
     void creatingTheSameOrderTwiceWithOneKeyGivesTheSameOrder() {
         var alice = api.register();
         String hold = api.holdId(alice, MATCH, 171);
-        UUID first = api.orderId(alice, MATCH, hold);
         client.post().uri("/api/orders").header("Authorization", "Bearer " + alice.token()).header("Idempotency-Key", "same")
                 .bodyValue(Map.of("matchId", MATCH, "holdId", hold)).exchange().expectStatus().isCreated();
         client.post().uri("/api/orders").header("Authorization", "Bearer " + alice.token()).header("Idempotency-Key", "same")
                 .bodyValue(Map.of("matchId", MATCH, "holdId", hold)).exchange().expectStatus().isOk().expectBody().jsonPath("$.replayed").isEqualTo(true);
-        assertThat(count("SELECT count(*) FROM orders WHERE user_id = $1", alice.id())).isEqualTo(2);
-        assertThat(first).isNotNull();
+        // one reservation gives one order: the same seats cannot be charged twice under another key
+        api.order(alice, MATCH, hold, "another").expectStatus().isEqualTo(409);
+        assertThat(count("SELECT count(*) FROM orders WHERE user_id = $1", alice.id())).isEqualTo(1);
     }
 
     @Test

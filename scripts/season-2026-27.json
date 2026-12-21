@@ -1,0 +1,31 @@
+{
+  "source": "https://en.wikipedia.org/wiki/2026%E2%80%9327_FC_Barcelona_season (read on 2026-12-21)",
+  "note": "Home matches at Camp Nou only. Dates from the source; kick-off times are indicative.",
+  "home": "FC Barcelona",
+  "matches": [
+    {"date": "2026-08-19", "away": "Al Ahly", "competition": "Joan Gamper Trophy", "round": "Friendly", "demand": "STANDARD"},
+    {"date": "2026-08-27", "away": "Athletic Club", "competition": "La Liga", "round": "Matchday 1", "demand": "BIG"},
+    {"date": "2026-08-31", "away": "Rayo Vallecano", "competition": "La Liga", "round": "Matchday 3", "demand": "STANDARD"},
+    {"date": "2026-09-09", "away": "Feyenoord", "competition": "Champions League", "round": "League phase, matchday 1", "demand": "STANDARD"},
+    {"date": "2026-09-16", "away": "Racing Santander", "competition": "La Liga", "round": "Matchday 6", "demand": "STANDARD"},
+    {"date": "2026-10-10", "away": "Getafe", "competition": "La Liga", "round": "Matchday 8", "demand": "STANDARD"},
+    {"date": "2026-10-25", "away": "Real Madrid", "competition": "La Liga", "round": "Matchday 10", "demand": "CLASICO"},
+    {"date": "2026-10-31", "away": "Alavés", "competition": "La Liga", "round": "Matchday 11", "demand": "STANDARD"},
+    {"date": "2026-11-03", "away": "Aston Villa", "competition": "Champions League", "round": "League phase, matchday 4", "demand": "BIG"},
+    {"date": "2026-11-22", "away": "Villarreal", "competition": "La Liga", "round": "Matchday 13", "demand": "STANDARD"},
+    {"date": "2026-12-02", "away": "Atlético Madrid", "competition": "La Liga", "round": "Matchday 23", "demand": "BIG"},
+    {"date": "2026-12-05", "away": "Celta Vigo", "competition": "La Liga", "round": "Matchday 15", "demand": "STANDARD"},
+    {"date": "2026-12-08", "away": "Manchester City", "competition": "Champions League", "round": "League phase, matchday 6", "demand": "BIG"},
+    {"date": "2026-12-19", "away": "Real Sociedad", "competition": "La Liga", "round": "Matchday 17", "demand": "STANDARD"},
+    {"date": "2027-01-17", "away": "Elche", "competition": "La Liga", "round": "Matchday 20", "demand": "STANDARD"},
+    {"date": "2027-01-27", "away": "Como", "competition": "Champions League", "round": "League phase, matchday 8", "demand": "STANDARD"},
+    {"date": "2027-01-31", "away": "Valencia", "competition": "La Liga", "round": "Matchday 22", "demand": "BIG"},
+    {"date": "2027-02-21", "away": "Levante", "competition": "La Liga", "round": "Matchday 25", "demand": "STANDARD"},
+    {"date": "2027-03-07", "away": "Real Betis", "competition": "La Liga", "round": "Matchday 27", "demand": "BIG"},
+    {"date": "2027-03-14", "away": "Deportivo La Coruña", "competition": "La Liga", "round": "Matchday 28", "demand": "STANDARD"},
+    {"date": "2027-04-04", "away": "Sevilla", "competition": "La Liga", "round": "Matchday 30", "demand": "STANDARD"},
+    {"date": "2027-04-18", "away": "Espanyol", "competition": "La Liga", "round": "Matchday 32", "demand": "BIG"},
+    {"date": "2027-05-02", "away": "Osasuna", "competition": "La Liga", "round": "Matchday 34", "demand": "STANDARD"},
+    {"date": "2027-05-23", "away": "Málaga", "competition": "La Liga", "round": "Matchday 37", "demand": "STANDARD"}
+  ]
+}

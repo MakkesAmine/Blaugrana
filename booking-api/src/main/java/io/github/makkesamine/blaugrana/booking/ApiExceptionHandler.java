@@ -36,7 +36,7 @@ public class ApiExceptionHandler {
      * the answer is "try again shortly", and service resumes by itself when Redis is back.
      */
     @ExceptionHandler({RedisConnectionFailureException.class, RedisSystemException.class, QueryTimeoutException.class,
-            DataAccessResourceFailureException.class, java.util.concurrent.TimeoutException.class})
+            DataAccessResourceFailureException.class, io.lettuce.core.RedisException.class, java.util.concurrent.TimeoutException.class})
     ResponseEntity<Map<String, String>> redisDown(Exception e) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).header("Retry-After", "2")
                 .body(Map.of("error", "TEMPORARILY_UNAVAILABLE"));

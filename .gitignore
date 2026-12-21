@@ -43,3 +43,6 @@ __pycache__/
 
 # optional private logo, shown locally only
 web/public/local/
+
+# demonstration video: captures, renders and local pictures stay on this machine
+demo-video/

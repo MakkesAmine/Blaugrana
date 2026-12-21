@@ -59,6 +59,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       </label>
       {register && <p id="pw-hint" className="hint">At least 10 characters. Use a password you do not use anywhere else.</p>}
       <button type="submit" className="primary" disabled={busy}>{busy ? "Please wait…" : register ? "Create account" : "Log in"}</button>
+      {!register && <p><Link to="/forgot">Forgot your password?</Link></p>}
       <p>
         {register ? <>Already have an account? <Link to={`/login${window.location.search}`}>Log in</Link></> : <>New here? <Link to={`/register${window.location.search}`}>Create an account</Link></>}
       </p>

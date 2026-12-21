@@ -14,11 +14,11 @@ import reactor.core.publisher.Mono;
 @RestController
 public class CatalogController {
 
-    public record MatchSummary(long id, String home, String away, OffsetDateTime kickoff, String status, String demandClass, int fromCents) {}
+    public record MatchSummary(long id, String home, String away, OffsetDateTime kickoff, String status, String demandClass, String competition, String round, int fromCents) {}
 
     public record ZonePrice(String zone, String tier, String sideGroup, boolean premium, int amountCents) {}
 
-    public record MatchDetail(long id, String home, String away, OffsetDateTime kickoff, String status, String demandClass, List<ZonePrice> prices) {}
+    public record MatchDetail(long id, String home, String away, OffsetDateTime kickoff, String status, String demandClass, String competition, String round, List<ZonePrice> prices) {}
 
     private final DatabaseClient db;
 
@@ -28,10 +28,11 @@ public class CatalogController {
 
     @GetMapping("/api/matches")
     Flux<MatchSummary> matches() {
-        return db.sql("SELECT m.id, m.home, m.away, m.kickoff, m.status, m.demand_class, min(p.amount_cents) AS from_cents FROM match m"
+        return db.sql("SELECT m.id, m.home, m.away, m.kickoff, m.status, m.demand_class, m.competition, m.round, min(p.amount_cents) AS from_cents FROM match m"
                         + " JOIN price p ON p.match_id = m.id WHERE m.status IN ('ON_SALE', 'SOLD_OUT', 'SCHEDULED') GROUP BY m.id ORDER BY m.kickoff")
                 .map(r -> new MatchSummary(r.get("id", Long.class), r.get("home", String.class), r.get("away", String.class),
-                        r.get("kickoff", OffsetDateTime.class), r.get("status", String.class), r.get("demand_class", String.class), r.get("from_cents", Integer.class)))
+                        r.get("kickoff", OffsetDateTime.class), r.get("status", String.class), r.get("demand_class", String.class),
+                        r.get("competition", String.class), r.get("round", String.class), r.get("from_cents", Integer.class)))
                 .all();
     }
 
@@ -41,11 +42,12 @@ public class CatalogController {
                         + " WHERE p.match_id = :m ORDER BY p.amount_cents DESC, z.code").bind("m", id)
                 .map(r -> new ZonePrice(r.get("code", String.class), r.get("tier", String.class), r.get("side_group", String.class),
                         Boolean.TRUE.equals(r.get("premium", Boolean.class)), r.get("amount_cents", Integer.class))).all().collectList();
-        return db.sql("SELECT id, home, away, kickoff, status, demand_class FROM match WHERE id = :m").bind("m", id)
+        return db.sql("SELECT id, home, away, kickoff, status, demand_class, competition, round FROM match WHERE id = :m").bind("m", id)
                 .map(r -> new Object[] {r.get("id", Long.class), r.get("home", String.class), r.get("away", String.class),
-                        r.get("kickoff", OffsetDateTime.class), r.get("status", String.class), r.get("demand_class", String.class)})
+                        r.get("kickoff", OffsetDateTime.class), r.get("status", String.class), r.get("demand_class", String.class),
+                        r.get("competition", String.class), r.get("round", String.class)})
                 .one().flatMap(m -> prices.map(p -> new MatchDetail((Long) m[0], (String) m[1], (String) m[2], (OffsetDateTime) m[3],
-                        (String) m[4], (String) m[5], p)))
+                        (String) m[4], (String) m[5], (String) m[6], (String) m[7], p)))
                 .map(ResponseEntity::ok).defaultIfEmpty(ResponseEntity.notFound().build());
     }
 }

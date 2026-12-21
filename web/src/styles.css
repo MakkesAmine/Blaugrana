@@ -319,3 +319,69 @@ button.logout { background: none; border-color: transparent; color: var(--muted)
 .auth-side > img:not(.emblem) { opacity: 1; object-position: 32% top; }
 .auth-side::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent 45%, rgba(5, 9, 30, .92)); }
 .auth-side .emblem { width: 72px; height: 72px; }
+
+/* ---------- account, gate, administration, history, waiting room ---------- */
+.panel { background: var(--panel); border-radius: var(--radius); padding: 1.3rem 1.5rem; margin-bottom: 1.2rem; box-shadow: 0 16px 36px rgba(0, 0, 0, .35); }
+.panel.narrow { max-width: 520px; margin-inline: auto; }
+.panel.form { max-width: 520px; }
+label.check { flex-direction: row; align-items: center; gap: .5rem; }
+.danger { border-top: 1px solid var(--line); margin-top: 1.4rem; padding-top: 1rem; }
+.info { background: rgba(82, 221, 160, .12); border: 1px solid var(--green); border-radius: 8px; padding: .5rem .75rem; }
+nav a.culer { text-decoration: none; color: var(--text); border: 0; }
+.holder { display: flex; align-items: end; gap: .5rem; margin-top: .7rem; }
+.holder label { color: #4a5178; flex: 1; font-size: .75rem; }
+.holder input { background: #fff; color: #0c1440; border-color: #b9bed8; padding: .3rem .5rem; }
+.history { margin-top: 2.5rem; }
+.history ul { list-style: none; padding: 0; display: grid; gap: .6rem; }
+.history li { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; background: var(--panel); border-radius: var(--radius); padding: .7rem 1rem; }
+.history li > div { flex: 1 1 240px; } .history small { display: block; color: var(--muted); }
+.state { border-radius: 99px; padding: .15rem .7rem; font-size: .8rem; font-weight: 600; border: 1px solid var(--line); }
+.state.paid { border-color: var(--green); color: var(--green); }
+.state.canceled, .state.failed { border-color: var(--red); color: var(--red); }
+.state.created { border-color: var(--amber); color: var(--amber); }
+button.refuse { background: linear-gradient(180deg, #c4145a, #8c003a); border-color: #ff6ea0; }
+.confirm { display: flex; gap: .4rem; }
+.queue { border: 1px solid var(--amber); border-radius: 10px; padding: .7rem .9rem; }
+.queue p { margin: .3rem 0; } .queue b { font-family: var(--display); font-size: 1.6rem; color: var(--amber); }
+.queue-dots i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--amber); animation: lamp 1s ease-in-out infinite; }
+.queue-dots i:nth-child(2) { animation-delay: .2s; } .queue-dots i:nth-child(3) { animation-delay: .4s; }
+.verdict { border: 3px solid var(--line); border-radius: var(--radius); padding: 1.4rem 1rem; text-align: center; margin-bottom: 1rem; }
+.verdict p { margin: .3rem 0; } .verdict strong { font-family: var(--display); font-weight: 800; font-size: 2rem; line-height: 1.1; }
+.verdict.ok { border-color: var(--green); background: rgba(82, 221, 160, .14); animation: pop .3s ease; }
+.verdict.no { border-color: var(--red); background: rgba(255, 138, 149, .14); animation: shake .45s ease; }
+.verdict.wait { border-color: var(--amber); background: rgba(255, 191, 71, .12); }
+.scanner { width: 100%; border-radius: var(--radius); margin-top: .7rem; background: #000; }
+.table-wrap { overflow: auto; background: var(--panel); border-radius: var(--radius); margin-bottom: 1.2rem; max-height: 60vh; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td { text-align: left; padding: .5rem .8rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { position: sticky; top: 0; background: var(--panel-2); }
+.row-buttons { display: flex; flex-wrap: wrap; gap: .6rem; }
+.sectors { border: 1px solid var(--line); border-radius: 10px; display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .8rem; }
+.sectors button { padding: .25rem .6rem; font-size: .8rem; background: #3a2030; border-color: var(--red); }
+.sectors button[aria-pressed="true"] { background: #123f31; border-color: var(--green); }
+.valid.used { background: #5b6285; }
+
+/* competitions, crests, rewards and season pass */
+.crest { object-fit: contain; flex: none; }
+.crest-text { display: inline-grid; place-items: center; border-radius: 50%; background: linear-gradient(135deg, var(--blau), var(--garnet)); color: #fff; font-family: var(--display); font-weight: 800; }
+.competition { font-size: .85rem; color: var(--muted); }
+.versus { display: flex; align-items: center; gap: .8rem; }
+.ticket-main .versus { margin: 0 0 .4rem; }
+.match-heading { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem; }
+.progress progress { width: 100%; height: .8rem; accent-color: var(--accent); }
+.figures { display: flex; flex-wrap: wrap; gap: 1rem; }
+.figures div { flex: 1 1 180px; background: var(--panel); border-radius: var(--radius); padding: .9rem 1.1rem; }
+.figures dt { color: var(--muted); } .figures dd { margin: 0; font-family: var(--display); font-weight: 800; font-size: 2rem; }
+.gifts, .pass-matches { list-style: none; padding: 0; display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.gifts li { background: var(--panel); border-radius: var(--radius); padding: 1rem; border: 1px solid var(--line); }
+.gifts li.available { border-color: var(--accent); }
+.gifts li.locked { border-style: dashed; color: var(--muted); }
+.pass-matches li { display: flex; align-items: center; gap: .7rem; background: var(--panel); border-radius: var(--radius); padding: .6rem .8rem; }
+.pass-matches small { display: block; color: var(--muted); font-size: .75rem; }
+.zones { border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 1rem; padding: .8rem 1rem; }
+.zones label { display: grid; grid-template-columns: auto 1fr auto auto; gap: .8rem; align-items: center; padding: .45rem 0; }
+.zones s { color: var(--muted); font-size: .85rem; }
+.months { width: 100%; border-collapse: collapse; }
+.months th, .months td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line); }
+.tickets-head.tier-gold { background: linear-gradient(100deg, #6b5200, #a50044); }
+.tickets-head.tier-legend { background: linear-gradient(100deg, #0b0f2a, #6b0030 55%, #6b5200); }

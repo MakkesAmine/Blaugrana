@@ -1,0 +1,23 @@
+# Credentials have no default: give them at install time (--set-string or a private values file).
+credentials:
+  postgres: ""
+  redis: ""
+  jwt: ""
+  webhook: ""
+  qrPrivate: ""
+  qrPublic: ""
+
+images:
+  bookingApi: blaugrana/booking-api:0.1.0
+  paymentSim: blaugrana/payment-sim:0.1.0
+  ticketWorker: blaugrana/ticket-worker:0.1.0
+  web: blaugrana/web:0.1.0
+  postgres: postgres:18.7
+  redis: redis:8.8.6
+  kafka: apache/kafka:4.4.0
+
+replicas:
+  bookingApi: 2
+  ticketWorker: 1
+
+seedOnStart: true

@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+!.env.example
+**/target
+**/node_modules
+web/dist
+web/public/local
+docs
+*.md

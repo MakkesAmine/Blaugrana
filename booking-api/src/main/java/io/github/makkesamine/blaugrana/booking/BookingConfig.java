@@ -39,8 +39,9 @@ public class BookingConfig {
 
     @Bean
     OrderMaintenance orderMaintenance(DatabaseClient db, TransactionalOperator tx, ReservationEngine engine, OrderEvents events,
-            @Value("${blaugrana.order.payment-timeout:PT15M}") Duration timeout) {
-        return new OrderMaintenance(db, tx, engine, events, timeout);
+            @Value("${blaugrana.order.payment-timeout:PT15M}") Duration timeout,
+            io.github.makkesamine.blaugrana.booking.pass.SeasonPassService passes) {
+        return new OrderMaintenance(db, tx, engine, events, timeout, passes);
     }
 
     @Bean
@@ -50,7 +51,8 @@ public class BookingConfig {
                 TopicBuilder.name("order.paid").partitions(3).replicas(1).build(),
                 TopicBuilder.name("order.failed").partitions(3).replicas(1).build(),
                 TopicBuilder.name("order.expired").partitions(3).replicas(1).build(),
-                TopicBuilder.name("order.refunded").partitions(3).replicas(1).build());
+                TopicBuilder.name("order.refunded").partitions(3).replicas(1).build(),
+                TopicBuilder.name("order.canceled").partitions(3).replicas(1).build());
     }
 
     /** Background jobs start once the application is ready (tests switch them off to stay in control). */

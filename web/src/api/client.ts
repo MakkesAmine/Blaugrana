@@ -64,8 +64,15 @@ export class ApiClient {
   post<T>(path: string, body?: unknown, headers?: Record<string, string>) {
     return this.request<T>("POST", path, body ?? {}, headers);
   }
-  delete<T>(path: string) {
-    return this.request<T>("DELETE", path);
+  put<T>(path: string, body: unknown) {
+    return this.request<T>("PUT", path, body);
+  }
+  delete<T>(path: string, body?: unknown) {
+    return this.request<T>("DELETE", path, body);
+  }
+  /** Drops the session in this tab, e.g. after the account was closed. */
+  forget() {
+    this.setSession(null);
   }
 
   /** Asks the server for a new access token using the refresh cookie. Several callers share one request. */

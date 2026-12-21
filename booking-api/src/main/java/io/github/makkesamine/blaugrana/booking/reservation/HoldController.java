@@ -13,6 +13,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.RequestHeader;
 import io.github.makkesamine.blaugrana.booking.auth.RateLimiter;
+import io.github.makkesamine.blaugrana.booking.queue.WaitingRoom;
 import java.time.Duration;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -36,8 +37,13 @@ public class HoldController {
 
     private final ReservationEngine engine;
     private final RateLimiter limiter;
+    private final WaitingRoom room;
 
-    public HoldController(ReservationEngine engine, RateLimiter limiter) {
+    @org.springframework.beans.factory.annotation.Value("${blaugrana.rate-limit.hold-per-minute:30}")
+    private int holdsPerMinute = 30;
+
+    public HoldController(ReservationEngine engine, RateLimiter limiter, WaitingRoom room) {
+        this.room = room;
         this.engine = engine;
         this.limiter = limiter;
     }
@@ -52,15 +58,21 @@ public class HoldController {
         if (body.seatIds() == null) {
             return Mono.just(ResponseEntity.badRequest().body(new ConflictResponse("INVALID_REQUEST", List.of())));
         }
-        return limiter.check("hold", user.toString(), 30, Duration.ofMinutes(1))
-                .then(engine.reserve(matchId, user, body.seatIds(), idempotencyKey)).map(outcome -> switch (outcome) {
+        return limiter.check("hold", user.toString(), holdsPerMinute, Duration.ofMinutes(1))
+                .then(room.mayReserve(matchId, user))
+                .flatMap(may -> may ? engine.reserve(matchId, user, body.seatIds(), idempotencyKey).map(this::answer)
+                        : Mono.just(ResponseEntity.status(HttpStatus.FORBIDDEN).<Object>body(new ConflictResponse("QUEUE_REQUIRED", List.of()))));
+    }
+
+    private ResponseEntity<Object> answer(ReserveOutcome outcome) {
+        return switch (outcome) {
             case ReserveOutcome.Held h -> ResponseEntity.status(h.replayed() ? HttpStatus.OK : HttpStatus.CREATED)
                     .<Object>body(new HoldResponse(h.holdId(), h.expiresAt(), h.replayed()));
             case ReserveOutcome.Conflict c -> ResponseEntity.status(HttpStatus.CONFLICT)
                     .<Object>body(new ConflictResponse("SEATS_UNAVAILABLE", c.refusedSeats()));
             case ReserveOutcome.Invalid i -> ResponseEntity.badRequest()
                     .<Object>body(new ConflictResponse("INVALID_REQUEST", List.of()));
-        });
+        };
     }
 
     @DeleteMapping("/{holdId}")

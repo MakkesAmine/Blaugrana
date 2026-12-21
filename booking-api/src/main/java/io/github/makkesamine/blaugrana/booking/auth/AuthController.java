@@ -20,7 +20,7 @@ import reactor.core.publisher.Mono;
 public class AuthController {
 
     public record Credentials(String email, String password) {}
-    public record SessionResponse(String accessToken, long expiresInSeconds, UUID userId, String email) {}
+    public record SessionResponse(String accessToken, long expiresInSeconds, UUID userId, String email, String role) {}
 
     private static final String COOKIE = "refresh_token";
 
@@ -81,7 +81,7 @@ public class AuthController {
 
     private ResponseEntity<Object> session(AuthService.Session s, HttpStatus status) {
         return ResponseEntity.status(status).header("Set-Cookie", cookie(s.refreshToken(), props.refreshTtl()).toString())
-                .body(new SessionResponse(s.accessToken(), s.expiresInSeconds(), s.userId(), s.email()));
+                .body(new SessionResponse(s.accessToken(), s.expiresInSeconds(), s.userId(), s.email(), s.role()));
     }
 
     private ResponseCookie cookie(String value, Duration maxAge) {

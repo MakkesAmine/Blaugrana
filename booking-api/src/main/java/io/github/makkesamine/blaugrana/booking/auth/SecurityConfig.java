@@ -6,7 +6,9 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtAuthenticationConverterAdapter;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
@@ -28,11 +30,23 @@ public class SecurityConfig {
         return http
                 .csrf(ServerHttpSecurity.CsrfSpec::disable) // stateless API with bearer tokens; the refresh cookie is SameSite=Strict
                 .authorizeExchange(e -> e
-                        .pathMatchers("/actuator/health/**", "/actuator/prometheus", "/api/auth/**", "/internal/payments/webhook").permitAll()
-                        .pathMatchers(org.springframework.http.HttpMethod.GET, "/api/matches", "/api/matches/{id}", "/api/matches/*/seats/**").permitAll()
+                        .pathMatchers("/actuator/health/**", "/actuator/prometheus", "/api/auth/**", "/internal/payments/webhook", "/api/dev/**").permitAll()
+                        .pathMatchers("/api/admin/**").hasRole("ADMIN")
+                        .pathMatchers("/api/gate/**").hasAnyRole("STEWARD", "ADMIN")
+                        .pathMatchers(org.springframework.http.HttpMethod.GET, "/api/matches", "/api/season-pass/offer", "/api/matches/{id}", "/api/matches/*/seats/**").permitAll()
                         .anyExchange().authenticated())
-                .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
+                .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(roles())))
                 .build();
+    }
+
+    /** The "roles" claim becomes ROLE_ authorities. */
+    private static ReactiveJwtAuthenticationConverterAdapter roles() {
+        JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
+        authorities.setAuthoritiesClaimName("roles");
+        authorities.setAuthorityPrefix("ROLE_");
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(authorities);
+        return new ReactiveJwtAuthenticationConverterAdapter(converter);
     }
 
     private static SecretKey key(AuthProperties p) {

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type AnchorHTMLAttribut
 
 /** A very small router: the pages are few and the addresses simple. */
 export interface Route {
-  name: "matches" | "match" | "login" | "register" | "tickets" | "notfound";
+  name: "matches" | "match" | "login" | "register" | "tickets" | "account" | "forgot" | "reset" | "gate" | "admin" | "rewards" | "season-pass" | "notfound";
   params: Record<string, string>;
 }
 
@@ -11,7 +11,9 @@ export function matchRoute(path: string): Route {
   if (clean === "/") return { name: "matches", params: {} };
   if (clean === "/login") return { name: "login", params: {} };
   if (clean === "/register") return { name: "register", params: {} };
-  if (clean === "/tickets") return { name: "tickets", params: {} };
+  for (const name of ["tickets", "account", "forgot", "reset", "gate", "admin", "rewards", "season-pass"] as const) {
+    if (clean === `/${name}`) return { name, params: {} };
+  }
   const m = /^\/matches\/(\d+)$/.exec(clean);
   if (m) return { name: "match", params: { id: m[1]! } };
   return { name: "notfound", params: {} };

@@ -24,6 +24,9 @@ public class OrderController {
     private final OrderService orders;
     private final RateLimiter limiter;
 
+    @org.springframework.beans.factory.annotation.Value("${blaugrana.rate-limit.order-per-minute:10}")
+    private int ordersPerMinute = 10;
+
     public OrderController(OrderService orders, RateLimiter limiter) {
         this.orders = orders;
         this.limiter = limiter;
@@ -33,7 +36,7 @@ public class OrderController {
     Mono<ResponseEntity<OrderView>> create(@AuthenticationPrincipal Jwt jwt, @RequestBody CreateOrder body,
             @RequestHeader(value = "Idempotency-Key", required = false) String key) {
         UUID user = UUID.fromString(jwt.getSubject());
-        return limiter.check("order", user.toString(), 10, Duration.ofMinutes(1))
+        return limiter.check("order", user.toString(), ordersPerMinute, Duration.ofMinutes(1))
                 .then(orders.create(user, body.matchId(), body.holdId(), key, body.paymentScenario()))
                 .map(v -> ResponseEntity.status(v.replayed() ? HttpStatus.OK : HttpStatus.CREATED).body(v));
     }

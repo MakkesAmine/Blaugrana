@@ -27,7 +27,7 @@ public class AuthService {
     public static class BadCredentials extends RuntimeException {}
     public static class BadRefresh extends RuntimeException {}
 
-    public record Session(String accessToken, long expiresInSeconds, UUID userId, String email, String refreshToken) {}
+    public record Session(String accessToken, long expiresInSeconds, UUID userId, String email, String role, String refreshToken) {}
 
     private static final SecureRandom RANDOM = new SecureRandom();
     // checked against when the e-mail is unknown, so that timing does not reveal which e-mails exist
@@ -39,6 +39,11 @@ public class AuthService {
     private final JwtEncoder jwt;
     private final AuthProperties props;
     private final Clock clock;
+    // addresses given a role by the person who runs the server; nobody can give a role to themselves
+    @org.springframework.beans.factory.annotation.Value("${blaugrana.roles.admins:}")
+    private java.util.List<String> admins = java.util.List.of();
+    @org.springframework.beans.factory.annotation.Value("${blaugrana.roles.stewards:}")
+    private java.util.List<String> stewards = java.util.List.of();
 
     public AuthService(DatabaseClient db, TransactionalOperator tx, PasswordEncoder encoder, JwtEncoder jwt, AuthProperties props, Clock clock) {
         this.db = db;
@@ -106,15 +111,33 @@ public class AuthService {
     }
 
     private Mono<Session> startSession(UUID user, String email, UUID family) {
-        byte[] raw = new byte[32];
-        RANDOM.nextBytes(raw);
-        String refresh = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
-        Instant now = clock.instant();
-        String access = jwt.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), JwtClaimsSet.builder()
-                .subject(user.toString()).claim("email", email).issuedAt(now).expiresAt(now.plus(props.accessTtl())).build())).getTokenValue();
-        return db.sql("INSERT INTO refresh_token (user_id, family, token_hash, expires_at) VALUES (:u, :f, :h, :e)")
-                .bind("u", user).bind("f", family).bind("h", hash(refresh)).bind("e", java.time.OffsetDateTime.ofInstant(now.plus(props.refreshTtl()), java.time.ZoneOffset.UTC))
-                .fetch().rowsUpdated().thenReturn(new Session(access, props.accessTtl().toSeconds(), user, email, refresh));
+        return roleOf(user, email).flatMap(role -> {
+            byte[] raw = new byte[32];
+            RANDOM.nextBytes(raw);
+            String refresh = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+            Instant now = clock.instant();
+            String access = jwt.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), JwtClaimsSet.builder()
+                    .subject(user.toString()).claim("email", email).claim("roles", java.util.List.of(role))
+                    .issuedAt(now).expiresAt(now.plus(props.accessTtl())).build())).getTokenValue();
+            return db.sql("INSERT INTO refresh_token (user_id, family, token_hash, expires_at) VALUES (:u, :f, :h, :e)")
+                    .bind("u", user).bind("f", family).bind("h", hash(refresh))
+                    .bind("e", java.time.OffsetDateTime.ofInstant(now.plus(props.refreshTtl()), java.time.ZoneOffset.UTC))
+                    .fetch().rowsUpdated()
+                    .thenReturn(new Session(access, props.accessTtl().toSeconds(), user, email, role, refresh));
+        });
+    }
+
+    private Mono<String> roleOf(UUID user, String email) {
+        String listed = listed(admins, email) ? "ADMIN" : listed(stewards, email) ? "STEWARD" : null;
+        if (listed != null) {
+            return db.sql("UPDATE app_user SET role = :r WHERE id = :u").bind("r", listed).bind("u", user).fetch().rowsUpdated()
+                    .thenReturn(listed);
+        }
+        return db.sql("SELECT role FROM app_user WHERE id = :u").bind("u", user).map(r -> r.get("role", String.class)).one();
+    }
+
+    private static boolean listed(java.util.List<String> list, String email) {
+        return list.stream().anyMatch(a -> a.trim().equalsIgnoreCase(email));
     }
 
     static String hash(String token) {

@@ -1,6 +1,7 @@
 package io.github.makkesamine.blaugrana.booking.payment;
 
 import io.github.makkesamine.blaugrana.booking.order.OrderEvents;
+import io.github.makkesamine.blaugrana.booking.pass.SeasonPassService;
 import io.github.makkesamine.blaugrana.booking.reservation.ReservationEngine;
 import io.github.makkesamine.blaugrana.common.WebhookSignature;
 import io.micrometer.core.instrument.Counter;
@@ -49,9 +50,12 @@ public class PaymentWebhookService {
     private final Clock clock;
     private final String secret;
     private final Counter doubleSalePrevented;
+    private final SeasonPassService passes;
 
     public PaymentWebhookService(DatabaseClient db, TransactionalOperator tx, ReservationEngine engine, PaymentGateway gateway,
-            OrderEvents events, Clock clock, PaymentProperties props, MeterRegistry meters) {
+            OrderEvents events, Clock clock, PaymentProperties props, MeterRegistry meters,
+            SeasonPassService passes) {
+        this.passes = passes;
         this.db = db;
         this.tx = tx;
         this.engine = engine;
@@ -74,6 +78,16 @@ public class PaymentWebhookService {
                     n.get("amountCents").asInt(), n.get("status").asString());
         } catch (RuntimeException e) {
             return Mono.error(new IllegalArgumentException("malformed webhook"));
+        }
+        if (event.paymentRef().startsWith(SeasonPassService.REF_PREFIX)) { // the id carried is then the pass, not an order
+            return passes.settle(event.eventId(), event.orderId(), event.amountCents(), event.status().equals("SUCCEEDED"))
+                    .map(r -> switch (r) {
+                        case ACTIVE -> Result.PAID;
+                        case FAILED -> Result.FAILED;
+                        case REFUNDED -> Result.REFUNDED;
+                        case DUPLICATE -> Result.DUPLICATE;
+                        case UNKNOWN -> Result.UNKNOWN_ORDER;
+                    });
         }
         Mono<Outcome> attempt = tx.transactional(process(event));
         return attempt
@@ -164,7 +178,7 @@ public class PaymentWebhookService {
     /** Redis may not know a seat is sold (it was flushed or restarted): the database is the truth. */
     private Mono<Void> reconcile(Outcome out) {
         List<String> placeholders = out.seats().stream().map(s -> ":s" + s).toList();
-        DatabaseClient.GenericExecuteSpec spec = db.sql("SELECT seat_id FROM ticket WHERE match_id = :m AND seat_id IN ("
+        DatabaseClient.GenericExecuteSpec spec = db.sql("SELECT seat_id FROM ticket WHERE match_id = :m AND status <> 'CANCELED' AND seat_id IN ("
                 + String.join(",", placeholders) + ")").bind("m", out.matchId());
         for (int s : out.seats()) spec = spec.bind("s" + s, s);
         return spec.map(r -> r.get("seat_id", Integer.class)).all().collectList()

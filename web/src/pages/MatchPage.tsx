@@ -1,7 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
-import type { Hold, MatchDetail, OrderView } from "../api/types";
+import type { Hold, Loyalty, MatchDetail, OrderView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { Crest } from "../brand/Crest";
+import { WaitingRoom } from "../components/WaitingRoom";
 import { PaymentTerminal, type PayStage, type Receipt } from "../checkout/PaymentTerminal";
 import { Countdown } from "../components/Countdown";
 import { MAX_SEATS, SeatPicker } from "../components/SeatPicker";
@@ -50,6 +52,11 @@ export function MatchPage({ id }: { id: number }) {
   const paying = checkout?.stage === "processing" || checkout?.stage === "slow";
   const [scenario, setScenario] = useState("");
   const orderKey = useRef(crypto.randomUUID());
+  const [queued, setQueued] = useState(false);
+  const admitted = useCallback(() => {
+    setQueued(false);
+    setMessage("It is your turn: reserve your seats now.");
+  }, []);
   const demo = new URLSearchParams(window.location.search).has("demo");
   const canDraw3d = useMemo(webglAvailable, []);
   const [view, setView] = useState<"3d" | "list">(() => (canDraw3d && new URLSearchParams(window.location.search).get("view") !== "list" ? "3d" : "list"));
@@ -72,6 +79,13 @@ export function MatchPage({ id }: { id: number }) {
   const priceOf = useCallback((seatId: number) => prices.get(index.byId(seatId)?.zone ?? "") ?? 0, [prices, index]);
   const chosen = hold ? hold.seatIds : selected;
   const total = chosen.reduce((sum, s) => sum + priceOf(s), 0);
+  // shown here as the server computes it; the server's figure is the one charged
+  const [percent, setPercent] = useState(0);
+  useEffect(() => {
+    if (user) api.get<Loyalty>("/api/me/loyalty").then((l) => setPercent(l.discountPercent ?? 0), () => undefined);
+  }, [user]);
+  const net = (cents: number) => Math.floor((cents * (100 - percent)) / 100);
+  const due = chosen.reduce((sum, s) => sum + net(priceOf(s)), 0);
 
   const explain = (e: unknown) => {
     const err = e as ApiError;
@@ -95,6 +109,8 @@ export function MatchPage({ id }: { id: number }) {
         const gone = new Set((err.body as { seats: number[] }).seats);
         setSelected((cur) => cur.filter((s) => !gone.has(s)));
         setMessage(`${gone.size === 1 ? "One seat was" : `${gone.size} seats were`} just taken by someone else. The others are still selected.`);
+      } else if (err.code === "QUEUE_REQUIRED") {
+        setQueued(true);
       } else explain(e);
     } finally {
       setBusy(false);
@@ -129,8 +145,8 @@ export function MatchPage({ id }: { id: number }) {
     setCheckout({
       stage: "ready",
       receipt: {
-        orderId: "", title: `${match.home} vs ${match.away}`, when: matchDate(match.kickoff), totalCents: total,
-        lines: hold.seatIds.map((s) => ({ label: seatLabel(s), cents: priceOf(s) })),
+        orderId: "", title: `${match.home} vs ${match.away}`, when: matchDate(match.kickoff), totalCents: due,
+        lines: hold.seatIds.map((s) => ({ label: seatLabel(s), cents: net(priceOf(s)) })),
       },
     });
   }
@@ -172,9 +188,9 @@ export function MatchPage({ id }: { id: number }) {
   if (!match) return <p role="status">{message || "Loading match…"}</p>;
   return (
     <>
-      <h1>{match.home} vs {match.away}</h1>
+      <h1 className="match-heading"><Crest team={match.home} size={44} /><span>{match.home} vs {match.away}</span><Crest team={match.away} size={44} /></h1>
       <p className="lead">
-        {matchDate(match.kickoff)} ·{" "}
+        {match.competition && `${match.competition}, `}{matchDate(match.kickoff)} ·{" "}
         <span className={`live ${feed.status}`} role="status">{feed.status === "live" ? "● Live availability" : feed.status === "connecting" ? "Connecting…" : "Reconnecting…"}</span>
       </p>
       <div className="layout">
@@ -199,6 +215,7 @@ export function MatchPage({ id }: { id: number }) {
         <aside className="cart" aria-labelledby="cart-title">
           <h2 id="cart-title">{hold ? "Your reservation" : "Your selection"}</h2>
           {message && <p role="alert" className="notice">{message}</p>}
+          {queued && <WaitingRoom matchId={id} onAdmitted={admitted} />}
           {chosen.length === 0 ? <p>No seats chosen yet. You can choose up to {MAX_SEATS}.</p> : (
             <ul className="chosen">
               {chosen.map((s) => {
@@ -207,7 +224,8 @@ export function MatchPage({ id }: { id: number }) {
               })}
             </ul>
           )}
-          <p className="total">Total <strong>{money(total)}</strong></p>
+          <p className="total">Total <strong>{money(due)}</strong></p>
+          {percent > 0 && total > 0 && <p className="info">Your loyalty discount of {percent}% is included (you save {money(total - due)}).</p>}
           {hold ? (
             <>
               <p>Time left to pay: <Countdown until={hold.expiresAt} onEnd={expired} /></p>
@@ -220,7 +238,7 @@ export function MatchPage({ id }: { id: number }) {
                   </select>
                 </label>
               )}
-              <button className="primary" onClick={openTerminal} disabled={paying}>Pay {money(total)}</button>
+              <button className="primary" onClick={openTerminal} disabled={paying}>Pay {money(due)}</button>
               <button onClick={extend} disabled={paying}>Add 4 minutes</button>
               <button onClick={release} disabled={paying}>Release the seats</button>
             </>

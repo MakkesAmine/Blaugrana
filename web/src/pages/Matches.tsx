@@ -6,6 +6,7 @@ import { HeroArt } from "../brand/HeroArt";
 import { NextMatch } from "../brand/NextMatch";
 import { Photo } from "../brand/Photo";
 import { Club } from "../brand/Club";
+import { Crest } from "../brand/Crest";
 import { matchDate, money } from "../format";
 import { Link } from "../router";
 
@@ -39,7 +40,7 @@ export function Matches() {
         <p>{"Força Barça ★ Més que un club ★ Som la gent blaugrana ★ ".repeat(6)}</p>
       </div>
       <h2 id="fixtures" className="section-title">Upcoming matches</h2>
-      <p className="lead">Prices are estimates, not official figures.</p>
+      <p className="lead">Prices are estimates, not official figures. Kick-off times are indicative.</p>
       {error && <p role="alert" className="notice">The match list could not be loaded. Try again in a moment.</p>}
       {!matches && !error && <p role="status">Loading matches…</p>}
       <ul className="cards">
@@ -50,6 +51,8 @@ export function Matches() {
               <span>{month(m.kickoff)}</span>
             </p>
             <div className="card-body">
+              {m.competition && <p className="competition">{m.competition}{m.round ? `, ${m.round}` : ""}</p>}
+              <p className="versus" aria-hidden="true"><Crest team={m.home} size={46} /><span>vs</span><Crest team={m.away} size={46} /></p>
               <h3>
                 <Link to={`/matches/${m.id}`}>
                   {m.home} vs {m.away}

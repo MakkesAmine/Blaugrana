@@ -33,6 +33,9 @@ public final class LuaScripts {
     public final RedisScript<List<Object>> extend;
     public final RedisScript<List<Object>> sweep;
     public final RedisScript<List<Object>> sold;
+    public final RedisScript<List<Object>> unsell;
+    public final RedisScript<List<Object>> block;
+    public final RedisScript<List<Object>> unblock;
 
     /** @param resourceDir classpath folder holding the scripts. */
     public LuaScripts(String resourceDir) {
@@ -48,6 +51,9 @@ public final class LuaScripts {
         this.extend = load(resourceDir, "extend");
         this.sweep = load(resourceDir, "sweep");
         this.sold = load(resourceDir, "sold");
+        this.unsell = load(resourceDir, "unsell");
+        this.block = load(resourceDir, "block");
+        this.unblock = load(resourceDir, "unblock");
     }
 
     public static String reserveSource() {

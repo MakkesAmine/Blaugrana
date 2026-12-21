@@ -1,6 +1,11 @@
 apiVersion: 1
+# an install made before the fixed uid keeps the old entry: replace it
+deleteDatasources:
+  - name: Prometheus
+    orgId: 1
 datasources:
   - name: Prometheus
+    uid: prometheus
     type: prometheus
     access: proxy
     url: http://prometheus:9090

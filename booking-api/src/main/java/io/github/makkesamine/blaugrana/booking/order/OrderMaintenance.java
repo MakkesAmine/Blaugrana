@@ -1,5 +1,6 @@
 package io.github.makkesamine.blaugrana.booking.order;
 
+import io.github.makkesamine.blaugrana.booking.pass.SeasonPassService;
 import io.github.makkesamine.blaugrana.booking.reservation.ReservationEngine;
 import java.time.Duration;
 import java.util.List;
@@ -24,8 +25,10 @@ public class OrderMaintenance {
     private final OrderEvents events;
     private final Duration paymentTimeout;
     private Disposable subscription;
+    private final SeasonPassService passes;
 
-    public OrderMaintenance(DatabaseClient db, TransactionalOperator tx, ReservationEngine engine, OrderEvents events, Duration paymentTimeout) {
+    public OrderMaintenance(DatabaseClient db, TransactionalOperator tx, ReservationEngine engine, OrderEvents events, Duration paymentTimeout, SeasonPassService passes) {
+        this.passes = passes;
         this.db = db;
         this.tx = tx;
         this.engine = engine;
@@ -35,7 +38,7 @@ public class OrderMaintenance {
 
     public void start() {
         subscription = Flux.interval(Duration.ofSeconds(30), Schedulers.parallel()).onBackpressureDrop()
-                .concatMap(t -> expireStaleOrders().then(reconcileAllMatches()).onErrorResume(e -> {
+                .concatMap(t -> expireStaleOrders().then(passes.expire(paymentTimeout)).then(reconcileAllMatches()).onErrorResume(e -> {
                     log.warn("maintenance failed: {}", e.toString());
                     return Mono.empty();
                 })).subscribe();
@@ -70,14 +73,30 @@ public class OrderMaintenance {
 
     /** The database says which seats are sold; Redis is told. */
     public Mono<Void> reconcileAllMatches() {
-        return db.sql("SELECT DISTINCT t.match_id FROM ticket t JOIN match m ON m.id = t.match_id WHERE m.status = 'ON_SALE'")
+        return db.sql("SELECT m.id AS match_id FROM match m WHERE m.status = 'ON_SALE' AND (EXISTS (SELECT 1 FROM ticket t WHERE t.match_id = m.id)"
+                + " OR EXISTS (SELECT 1 FROM closure c WHERE c.match_id = m.id))")
                 .map(r -> r.get("match_id", Long.class)).all()
                 .concatMap(this::reconcile).then();
+    }
+
+    private Mono<Void> freeCancelled(long matchId) {
+        return db.sql("SELECT DISTINCT t.seat_id FROM ticket t WHERE t.match_id = :m AND t.status = 'CANCELED' AND NOT EXISTS"
+                        + " (SELECT 1 FROM ticket a WHERE a.match_id = t.match_id AND a.seat_id = t.seat_id AND a.status <> 'CANCELED')")
+                .bind("m", matchId).map(r -> r.get("seat_id", Integer.class)).all().buffer(1000)
+                .concatMap(chunk -> engine.unsell(matchId, chunk)).then();
+    }
+
+    private Mono<Void> closeAgain(long matchId) {
+        return db.sql("SELECT s.id FROM closure c JOIN seat s ON s.tier = c.tier AND s.side = c.side AND s.sector = c.sector"
+                        + " WHERE c.match_id = :m").bind("m", matchId)
+                .map(r -> r.get("id", Integer.class)).all().buffer(5000)
+                .concatMap(chunk -> engine.block(matchId, chunk, true)).then();
     }
 
     public Mono<Long> reconcile(long matchId) {
         return db.sql("SELECT seat_id FROM ticket WHERE match_id = :m AND status IN ('VALID', 'USED')").bind("m", matchId)
                 .map(r -> r.get("seat_id", Integer.class)).all().buffer(1000)
-                .concatMap(chunk -> engine.markSold(matchId, null, chunk)).reduce(0L, Long::sum);
+                .concatMap(chunk -> engine.markSold(matchId, null, chunk)).reduce(0L, Long::sum)
+                .flatMap(sold -> freeCancelled(matchId).then(closeAgain(matchId)).thenReturn(sold));
     }
 }
