@@ -237,7 +237,8 @@ nav a.nav-btn.gold { background: linear-gradient(180deg, #ffd84a, #edbb00); bord
 .culer i { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%; font-style: normal; font-weight: 600; background: linear-gradient(90deg, var(--blau) 50%, var(--garnet) 50%); border: 2px solid var(--accent); }
 .culer b { display: block; font-size: .9rem; line-height: 1.15; } .culer small { display: block; font-size: .72rem; color: var(--muted); line-height: 1.15; }
 button.logout { background: none; border-color: transparent; color: var(--muted); }
-@media (max-width: 560px) { .culer span { display: none; } .culer { padding: 0; background: none; } .nav-btn, nav a.nav-btn { padding: .4rem .85rem; } }
+@media (max-width: 1180px) { .culer span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .culer { padding: 0; background: none; } .top nav { gap: .45rem; } .top nav a.nav-btn { padding: .4rem .75rem; } }
+@media (max-width: 560px) { .nav-btn, nav a.nav-btn { padding: .4rem .85rem; } }
 
 /* ---------- hero actions ---------- */
 .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1.1rem 2rem; margin-top: .4rem; }
@@ -327,7 +328,9 @@ button.logout { background: none; border-color: transparent; color: var(--muted)
 label.check { flex-direction: row; align-items: center; gap: .5rem; }
 .danger { border-top: 1px solid var(--line); margin-top: 1.4rem; padding-top: 1rem; }
 .info { background: rgba(82, 221, 160, .12); border: 1px solid var(--green); border-radius: 8px; padding: .5rem .75rem; }
-nav a.culer { text-decoration: none; color: var(--text); border: 0; }
+a.culer { text-decoration: none; color: var(--text); border: 0; }
+.top nav { margin-left: auto; }
+.account { display: flex; align-items: center; gap: .55rem; }
 .holder { display: flex; align-items: end; gap: .5rem; margin-top: .7rem; }
 .holder label { color: #4a5178; flex: 1; font-size: .75rem; }
 .holder input { background: #fff; color: #0c1440; border-color: #b9bed8; padding: .3rem .5rem; }
@@ -385,3 +388,16 @@ th { position: sticky; top: 0; background: var(--panel-2); }
 .months th, .months td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line); }
 .tickets-head.tier-gold { background: linear-gradient(100deg, #6b5200, #a50044); }
 .tickets-head.tier-legend { background: linear-gradient(100deg, #0b0f2a, #6b0030 55%, #6b5200); }
+
+/* nothing jumps while a page loads: the footer starts below the screen, and on a phone the navigation
+   keeps one row of its own, whether it is still empty or full */
+main { min-height: 100vh; }
+@media (max-width: 900px) {
+  .top { flex-wrap: wrap; padding-inline: .75rem; }
+  .account { order: 1; margin-left: auto; }
+  .account .logout { padding: .3rem .5rem; }
+  .top nav { order: 2; width: 100%; margin-left: 0; min-height: 2.9rem; flex-wrap: nowrap; overflow-x: auto; }
+  .top nav > * { flex: none; }
+}
+@media (max-width: 560px) { .top nav { gap: .25rem; } .top nav a.nav-btn { padding: .4rem .55rem; font-size: .9rem; } }
+@media (max-width: 380px) { .top nav a.nav-btn { padding-inline: .4rem; } }

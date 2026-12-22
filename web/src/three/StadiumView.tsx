@@ -10,7 +10,6 @@ import { lightMode } from "./support";
 import { loadMosaic } from "./mosaic";
 import type { Palette } from "./colors";
 import { StadiumScene } from "./StadiumScene";
-import { registerStudy } from "./study";
 
 interface Props {
   states: Uint8Array;
@@ -20,15 +19,6 @@ interface Props {
   prices: Map<string, number>;
   onToggle: (id: number) => void;
   onSwitchToList: () => void;
-}
-
-/** With ?study in the address, offers  await __study()  in the console to measure picking and drawing speed. */
-function StudyHook({ picker, seats }: { picker: SeatPicker3D; seats: Seat[] }) {
-  const { gl, scene, camera } = useThree();
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("study")) registerStudy(gl, scene, camera as never, picker, seats);
-  }, [gl, scene, camera, picker, seats]);
-  return null;
 }
 
 /** Turns the mouse position into a ray and asks the arithmetic picker which seat is under it. */
@@ -167,7 +157,6 @@ export default function StadiumView({ states, version, selected, held, prices, o
               simple={light} reducedMotion={reducedMotion} hovered={hovered} palette={palette} pins={!fromSeat && !outside} fullRoof={outside || fromSeat !== null} crowd={crowd} viewer={viewer} mosaic={mosaic} />
           </group>
           <CameraRig view={view} instant={instant} />
-          <StudyHook picker={picker} seats={index.seats} />
           {(!outside || fromSeat !== null) && <PointerLayer picker={picker} onHover={onHover} onClick={onToggle} />}
         </Canvas>
         {hovered && !outside && (

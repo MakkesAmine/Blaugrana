@@ -89,13 +89,17 @@ public class GateController {
         return new Verdict(result, t.matchId(), t.seatId(), t.holder(), t.usedAt());
     }
 
-    private Mono<Found> find(QrToken.Payload p) {
-        UUID id;
+    private static UUID ticketId(String text) {
         try {
-            id = UUID.fromString(p.ticketId());
+            return text == null ? null : UUID.fromString(text);
         } catch (IllegalArgumentException e) {
-            return Mono.empty();
+            return null;
         }
+    }
+
+    private Mono<Found> find(QrToken.Payload p) {
+        UUID id = ticketId(p.ticketId());
+        if (id == null) return Mono.empty();
         return db.sql("SELECT t.id, t.match_id, t.seat_id, t.holder_name, t.status, t.used_at, m.kickoff, t.qr_nonce"
                         + " FROM ticket t JOIN match m ON m.id = t.match_id WHERE t.id = :i").bind("i", id)
                 .map(r -> new Found(r.get("id", UUID.class), r.get("match_id", Long.class), r.get("seat_id", Integer.class),
@@ -105,8 +109,10 @@ public class GateController {
     }
 
     private Mono<Long> record(UUID steward, String ticketId, Verdict v) {
-        var spec = db.sql("INSERT INTO scan_event (ticket_id, steward_id, result) VALUES ((SELECT id FROM ticket WHERE id::text = :t), :s, :r)")
+        // compared as a UUID: casting the column to text would read every ticket at each scan
+        var spec = db.sql("INSERT INTO scan_event (ticket_id, steward_id, result) VALUES ((SELECT id FROM ticket WHERE id = :t), :s, :r)")
                 .bind("s", steward).bind("r", v.result());
-        return (ticketId == null ? spec.bindNull("t", String.class) : spec.bind("t", ticketId)).fetch().rowsUpdated();
+        UUID id = ticketId(ticketId);
+        return (id == null ? spec.bindNull("t", UUID.class) : spec.bind("t", id)).fetch().rowsUpdated();
     }
 }

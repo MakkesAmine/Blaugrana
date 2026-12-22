@@ -1,0 +1,135 @@
+{{- if .Values.monitoring.enabled }}
+# Prometheus and Grafana for the demonstration cluster (one replica each, no persistence).
+# The dashboard is the one of the Docker Compose stack: --set-file monitoring.dashboard=deploy/grafana/dashboards/blaugrana.json
+apiVersion: v1
+kind: Secret
+metadata:
+  name: blaugrana-monitoring
+type: Opaque
+stringData:
+  {{- $key := "GRAFANA_PASSWORD" }}
+  {{ $key }}: {{ required "credentials.grafana is required when monitoring is enabled" .Values.credentials.grafana | quote }}
+---
+# One address per booking-api pod, so that every replica is scraped and not only the one the service picks.
+apiVersion: v1
+kind: Service
+metadata: { name: booking-api-pods }
+spec:
+  clusterIP: None
+  selector: { app: booking-api }
+  ports: [{ port: 8080 }]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: prometheus-config }
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 5s
+    scrape_configs:
+      - job_name: booking-api
+        metrics_path: /actuator/prometheus
+        dns_sd_configs: [{ names: [booking-api-pods], type: A, port: 8080, refresh_interval: 5s }]
+      - job_name: payment-sim
+        metrics_path: /actuator/prometheus
+        static_configs: [{ targets: ["payment-sim:8081"] }]
+      - job_name: ticket-worker
+        metrics_path: /actuator/prometheus
+        static_configs: [{ targets: ["ticket-worker:8082"] }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: prometheus }
+spec:
+  selector: { app: prometheus }
+  ports: [{ port: 9090 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: prometheus }
+spec:
+  selector: { matchLabels: { app: prometheus } }
+  template:
+    metadata: { labels: { app: prometheus } }
+    spec:
+      enableServiceLinks: false
+      securityContext: { runAsNonRoot: true, runAsUser: 65534 }
+      containers:
+        - name: prometheus
+          image: {{ .Values.images.prometheus }}
+          args: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=1d"]
+          ports: [{ containerPort: 9090 }]
+          readinessProbe: { httpGet: { path: /-/ready, port: 9090 }, periodSeconds: 5 }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 384Mi } }
+          volumeMounts:
+            - { name: config, mountPath: /etc/prometheus }
+            - { name: data, mountPath: /prometheus }
+      volumes:
+        - { name: config, configMap: { name: prometheus-config } }
+        - { name: data, emptyDir: {} }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: grafana-provisioning }
+data:
+  datasource.yml: |
+    apiVersion: 1
+    datasources:
+      - { name: Prometheus, uid: prometheus, type: prometheus, access: proxy, url: "http://prometheus:9090", isDefault: true }
+  dashboards.yml: |
+    apiVersion: 1
+    providers:
+      - { name: blaugrana, folder: Blaugrana, type: file, options: { path: /var/lib/dashboards } }
+{{- if .Values.monitoring.dashboard }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: grafana-dashboards }
+data:
+  blaugrana.json: {{ .Values.monitoring.dashboard | quote }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: grafana }
+spec:
+  selector: { app: grafana }
+  ports: [{ port: 3000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: grafana }
+spec:
+  selector: { matchLabels: { app: grafana } }
+  template:
+    metadata: { labels: { app: grafana } }
+    spec:
+      enableServiceLinks: false
+      securityContext: { runAsNonRoot: true, runAsUser: 472, fsGroup: 472 }
+      containers:
+        - name: grafana
+          image: {{ .Values.images.grafana }}
+          env:
+            - { name: GF_USERS_ALLOW_SIGN_UP, value: "false" }
+            - { name: GF_ANALYTICS_REPORTING_ENABLED, value: "false" }
+            - { name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false" }
+            # no plugin downloads at start-up: the two built-in pieces used here are enough
+            - { name: GF_PLUGINS_PREINSTALL_DISABLED, value: "true" }
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: blaugrana-monitoring, key: GRAFANA_PASSWORD } }
+          ports: [{ containerPort: 3000 }]
+          readinessProbe: { httpGet: { path: /api/health, port: 3000 }, periodSeconds: 5 }
+          # 384 Mi was too little: Grafana sometimes stayed stuck at start-up, busy reclaiming memory
+          resources: { requests: { cpu: 50m, memory: 256Mi }, limits: { memory: 768Mi } }
+          volumeMounts:
+            - { name: provisioning, mountPath: /etc/grafana/provisioning/datasources/datasource.yml, subPath: datasource.yml }
+            - { name: provisioning, mountPath: /etc/grafana/provisioning/dashboards/dashboards.yml, subPath: dashboards.yml }
+            {{- if .Values.monitoring.dashboard }}
+            - { name: dashboards, mountPath: /var/lib/dashboards }
+            {{- end }}
+      volumes:
+        - { name: provisioning, configMap: { name: grafana-provisioning } }
+        {{- if .Values.monitoring.dashboard }}
+        - { name: dashboards, configMap: { name: grafana-dashboards } }
+        {{- end }}
+{{- end }}

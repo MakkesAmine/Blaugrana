@@ -11,6 +11,7 @@ The booking service must have run once (it creates the stadium and applies the m
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -20,9 +21,14 @@ FACTOR = {"STANDARD": 1.0, "BIG": 1.4, "CLASICO": 3.3}
 
 
 def psql(sql: str) -> str:
-    """Runs SQL inside the PostgreSQL container of docker compose, in one transaction, stopping at the first error."""
-    command = ["docker", "compose", "exec", "-T", "postgres", "sh", "-c",
-               'psql -v ON_ERROR_STOP=1 -q -At --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
+    """Runs SQL inside PostgreSQL, in one transaction, stopping at the first error: in the container of docker compose,
+    or, with BLAUGRANA_KUBERNETES=true, in the pod of the current kubectl context."""
+    if os.environ.get("BLAUGRANA_KUBERNETES") == "true":
+        container = ["kubectl", "exec", "-i", "statefulset/postgres", "--"]
+    else:
+        container = ["docker", "compose", "exec", "-T", "postgres"]
+    command = container + ["sh", "-c",
+                           'psql -v ON_ERROR_STOP=1 -q -At --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
     result = subprocess.run(command, cwd=ROOT, input=sql.encode("utf-8"), capture_output=True)
     if result.returncode != 0:
         sys.exit(result.stderr.decode("utf-8", "replace"))

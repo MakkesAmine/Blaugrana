@@ -10,9 +10,9 @@
   "PAYMENTSIM_WEBHOOKURL" "http://booking-api:8080/internal/payments/webhook"
   "BLAUGRANA_SEED" (toString .Values.seedOnStart) }}
 {{- range $name, $app := dict
-  "booking-api" (dict "image" .Values.images.bookingApi "port" 8080 "replicas" .Values.replicas.bookingApi)
-  "payment-sim" (dict "image" .Values.images.paymentSim "port" 8081 "replicas" 1)
-  "ticket-worker" (dict "image" .Values.images.ticketWorker "port" 8082 "replicas" .Values.replicas.ticketWorker) }}
+  "booking-api" (dict "image" .Values.images.bookingApi "port" 8080 "replicas" .Values.replicas.bookingApi "memory" "1280Mi" "heap" 48)
+  "payment-sim" (dict "image" .Values.images.paymentSim "port" 8081 "replicas" 1 "memory" "768Mi" "heap" 60)
+  "ticket-worker" (dict "image" .Values.images.ticketWorker "port" 8082 "replicas" .Values.replicas.ticketWorker "memory" "768Mi" "heap" 60) }}
 ---
 apiVersion: v1
 kind: Service
@@ -40,15 +40,21 @@ spec:
           imagePullPolicy: IfNotPresent
           envFrom: [{ secretRef: { name: blaugrana } }]
           env:
+            # heap share of the memory limit: the rest is for Argon2 bursts, Netty buffers and the JVM itself
+            - { name: JAVA_TOOL_OPTIONS, value: "-XX:MaxRAMPercentage={{ $app.heap }}" }
             {{- range $k, $v := $env }}
             - { name: {{ $k }}, value: {{ $v | quote }} }
             {{- end }}
           ports: [{ containerPort: {{ $app.port }} }]
+          # leave the service a moment to stop sending requests before the process stops
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
           securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } }
           startupProbe: { httpGet: { path: /actuator/health/liveness, port: {{ $app.port }} }, periodSeconds: 5, failureThreshold: 60 }
           readinessProbe: { httpGet: { path: /actuator/health/readiness, port: {{ $app.port }} }, periodSeconds: 5 }
           livenessProbe: { httpGet: { path: /actuator/health/liveness, port: {{ $app.port }} }, periodSeconds: 10 }
+          # booking-api was killed for lack of memory under load at 768 Mi (heap 70 %) and again at 1 Gi (heap 60 %):
+          # outside the heap it needs several hundred Mi, so its limit is higher and its heap share lower
           resources:
             requests: { cpu: 100m, memory: 384Mi }
-            limits: { memory: 768Mi }
+            limits: { memory: {{ $app.memory }} }
 {{- end }}

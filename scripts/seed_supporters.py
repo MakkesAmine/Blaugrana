@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Writes 60 000 SYNTHETIC supporters and their purchases into a LOCAL demonstration database.
+"""Writes SYNTHETIC supporters and their purchases into a LOCAL demonstration database (60 000 by default).
 
     python scripts/load_season.py       # first: the real fixtures
     python scripts/seed_supporters.py
+    python scripts/seed_supporters.py --fans 100000 --passes 3000
+
+With BLAUGRANA_KUBERNETES=true both scripts write into the database of the current kubectl context.
 
 Everything is set-based SQL run inside PostgreSQL: going through the public API (Argon2, rate limits) would take
 days. The accounts have an unusable password, no Kafka event is written and their tickets carry no QR code.
@@ -12,6 +15,7 @@ The demonstration accounts made by seed_demo.py, if present, get a purchase hist
 
 from __future__ import annotations
 
+import argparse
 import base64
 import os
 import sys
@@ -19,9 +23,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from load_season import psql  # noqa: E402
-
-FANS = 60_000
-PASSES = 2_000
 
 
 def unusable_hash() -> str:
@@ -31,6 +32,12 @@ def unusable_hash() -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--fans", type=int, default=60_000, help="synthetic supporter accounts")
+    parser.add_argument("--passes", type=int, default=2_000, help="season passes among them")
+    args = parser.parse_args()
+    if not 1 <= args.fans <= 999_999 or args.passes < 0:  # the address numbers have six digits
+        parser.error("--fans must be between 1 and 999999, --passes cannot be negative")
     if psql("SELECT count(*) FROM match WHERE competition = 'La Liga';") == "0":
         sys.exit("load the season first: python scripts/load_season.py")
     if psql("SELECT count(*) FROM app_user WHERE email LIKE 'fan%@fans.example.com';") != "0":
@@ -42,7 +49,10 @@ SELECT setseed(0.42) \\g /dev/null
 INSERT INTO app_user (email, password_hash, created_at)
     SELECT 'fan' || lpad(n::text, 6, '0') || '@fans.example.com', '{unusable_hash()}',
            timestamptz '2025-07-01' + random() * interval '400 days'
-    FROM generate_series(1, {FANS}) n;
+    FROM generate_series(1, {args.fans}) n;
+-- Statistics are refreshed after each large insert: a foreign-key check planned while a table still looks empty
+-- reads it in full for every row, and the script would run for hours on a fresh database.
+ANALYZE app_user;
 
 -- how many different matches each buyer goes to: half are casual, a third regular, the rest devoted
 CREATE TEMP TABLE fan ON COMMIT DROP AS
@@ -69,7 +79,7 @@ CREATE TEMP TABLE pass ON COMMIT DROP AS
         SELECT id AS seat_id, row_number() OVER (ORDER BY random()) AS n FROM seat)
     SELECT gen_random_uuid() AS id, b.user_id, s.seat_id, gen_random_uuid()::text AS ref,
            timestamptz '2026-12-01 10:00+00' + random() * interval '19 days' AS at
-    FROM buyers b JOIN seats s USING (n) WHERE b.n <= {PASSES};
+    FROM buyers b JOIN seats s USING (n) WHERE b.n <= {args.passes};
 CREATE TEMP TABLE pass_order ON COMMIT DROP AS
     SELECT gen_random_uuid() AS oid, p.id AS pass_id, p.user_id, p.seat_id, p.ref, p.at, m.id AS match_id,
            (price.amount_cents * 75 / 100) AS cents
@@ -80,8 +90,10 @@ CREATE TEMP TABLE pass_order ON COMMIT DROP AS
 INSERT INTO season_pass (id, user_id, season, seat_id, price_cents, status, provider_ref, created_at)
     SELECT pass_id, user_id, '2026-27', seat_id, sum(cents), 'ACTIVE', 'pass_' || ref, at
     FROM pass_order GROUP BY pass_id, user_id, seat_id, ref, at;
+ANALYZE season_pass;
 INSERT INTO orders (id, match_id, user_id, status, total_cents, idempotency_key, season_pass_id, created_at, updated_at)
     SELECT oid, match_id, user_id, 'PAID', cents, pass_id || ':' || match_id, pass_id, at, at FROM pass_order;
+ANALYZE orders;
 INSERT INTO order_item (order_id, seat_id, price_cents) SELECT oid, seat_id, cents FROM pass_order;
 INSERT INTO payment (order_id, provider_ref, status, created_at)
     SELECT oid, 'pass_' || ref || ':' || match_id, 'SUCCEEDED', at FROM pass_order;
@@ -127,6 +139,7 @@ CREATE TEMP TABLE item ON COMMIT DROP AS
 INSERT INTO orders (id, match_id, user_id, status, total_cents, discount_cents, idempotency_key, created_at, updated_at)
     SELECT p.oid, p.match_id, p.user_id, 'PAID', sum(i.cents), sum(i.full_cents - i.cents), 'syn:' || p.oid, p.at, p.at
     FROM priced p JOIN item i USING (oid) GROUP BY p.oid, p.match_id, p.user_id, p.at;
+ANALYZE orders;
 INSERT INTO order_item (order_id, seat_id, price_cents) SELECT oid, seat_id, cents FROM item;
 INSERT INTO payment (order_id, provider_ref, status, created_at)
     SELECT oid, 'syn_' || oid, 'SUCCEEDED', at FROM priced WHERE EXISTS (SELECT 1 FROM item i WHERE i.oid = priced.oid);

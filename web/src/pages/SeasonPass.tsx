@@ -24,10 +24,10 @@ const REFUSED: Record<string, string> = {
 
 /** One seat for every remaining league match, paid once. */
 export function SeasonPass() {
-  const { user } = useAuth();
+  const { user, ready } = useAuth();
   const navigate = useNavigate();
   const [offer, setOffer] = useState<PassOffer | null>(null);
-  const [passes, setPasses] = useState<SeasonPassView[]>([]);
+  const [passes, setPasses] = useState<SeasonPassView[] | null>(null);
   const [zone, setZone] = useState("");
   const [message, setMessage] = useState("");
   const [checkout, setCheckout] = useState<{ stage: PayStage; receipt: Receipt } | null>(null);
@@ -45,7 +45,9 @@ export function SeasonPass() {
     if (user) void mine();
   }, [user, mine]);
 
-  const active = passes.find((p) => p.status === "ACTIVE" || p.status === "PENDING");
+  const active = passes?.find((p) => p.status === "ACTIVE" || p.status === "PENDING");
+  // the pass of a signed-in user is shown above the offer: wait for it, so that nothing is pushed down
+  const loaded = offer !== null && ready && (!user || passes !== null);
   const chosen = offer?.zones.find((z) => z.zone === zone);
 
   function open() {
@@ -102,9 +104,9 @@ export function SeasonPass() {
           {active.status === "ACTIVE" ? `Your pass is active: ${where(active.seatId)}. The ${active.matches} tickets are in My tickets.` : "Your pass is waiting for its payment."}
         </p>
       )}
-      {!offer && !message && <p role="status">Loading the offer…</p>}
-      {offer && offer.matches.length === 0 && <p>There is no league match left this season.</p>}
-      {offer && offer.matches.length > 0 && (
+      {!loaded && !message && <p role="status">Loading the offer…</p>}
+      {loaded && offer.matches.length === 0 && <p>There is no league match left this season.</p>}
+      {loaded && offer.matches.length > 0 && (
         <>
           <ul className="pass-matches">
             {offer.matches.map((m) => (

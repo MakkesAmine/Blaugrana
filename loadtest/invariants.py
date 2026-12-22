@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Checks, after a test, that nothing impossible happened. Exit code 1 if an invariant is broken.
 
-    python loadtest/invariants.py --project bgv
+    python loadtest/invariants.py --project my-test-stack
+    BLAUGRANA_KUBERNETES=true python loadtest/invariants.py    # the current kubectl context
 
-Reads PostgreSQL and Redis through `docker exec` (standard library only). REDISCLI_AUTH is already set
-inside the Redis container, so no password appears here.
+Reads PostgreSQL and Redis through `docker exec` or `kubectl exec` (standard library only). The Redis password
+is read from the environment of its own container, so no password appears here.
 """
 
 from __future__ import annotations
 
 import argparse
 import base64
+import os
 import subprocess
 import sys
 import time
@@ -18,25 +20,31 @@ import time
 SEATS = 104_123
 
 
-def run(container: str, command: str) -> str:
-    done = subprocess.run(["docker", "exec", container, "sh", "-c", command], capture_output=True, text=True, check=True)
+def run(container: list[str], command: str) -> str:
+    done = subprocess.run([*container, "sh", "-c", command], capture_output=True, text=True, check=True)
     return done.stdout.strip()
 
 
 class Stack:
     def __init__(self, project: str) -> None:
-        self.postgres = f"{project}-postgres-1"
-        self.redis = f"{project}-redis-1"
+        if os.environ.get("BLAUGRANA_KUBERNETES") == "true":
+            self.postgres = ["kubectl", "exec", "statefulset/postgres", "--"]
+            self.redis = ["kubectl", "exec", "deployment/redis", "--"]
+            self.auth = 'export REDISCLI_AUTH="$REDIS_PASSWORD"; '
+        else:  # docker compose sets REDISCLI_AUTH in the container
+            self.postgres = ["docker", "exec", f"{project}-postgres-1"]
+            self.redis = ["docker", "exec", f"{project}-redis-1"]
+            self.auth = ""
 
     def sql(self, query: str) -> list[list[str]]:
         out = run(self.postgres, f'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tA -F "|" -c "{query}"')
         return [line.split("|") for line in out.splitlines() if line]
 
     def redis_cli(self, command: str) -> str:
-        return run(self.redis, f"redis-cli {command}")
+        return run(self.redis, f"{self.auth}redis-cli {command}")
 
     def seat_states(self, match: int) -> list[int]:
-        raw = base64.b64decode(run(self.redis, f"redis-cli --raw GET 'state:{{{match}}}' | base64 -w0"))[:-1]
+        raw = base64.b64decode(run(self.redis, f"{self.auth}redis-cli --raw GET 'state:{{{match}}}' | base64 -w0"))[:-1]
         return [(raw[s // 4] >> (6 - 2 * (s % 4))) & 3 if s // 4 < len(raw) else 0 for s in range(SEATS + 1)]
 
 

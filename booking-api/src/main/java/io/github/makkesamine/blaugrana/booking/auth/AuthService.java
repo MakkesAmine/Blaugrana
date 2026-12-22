@@ -35,7 +35,7 @@ public class AuthService {
 
     private final DatabaseClient db;
     private final TransactionalOperator tx;
-    private final PasswordEncoder encoder;
+    private final PasswordHasher passwords;
     private final JwtEncoder jwt;
     private final AuthProperties props;
     private final Clock clock;
@@ -45,10 +45,11 @@ public class AuthService {
     @org.springframework.beans.factory.annotation.Value("${blaugrana.roles.stewards:}")
     private java.util.List<String> stewards = java.util.List.of();
 
-    public AuthService(DatabaseClient db, TransactionalOperator tx, PasswordEncoder encoder, JwtEncoder jwt, AuthProperties props, Clock clock) {
+    public AuthService(DatabaseClient db, TransactionalOperator tx, PasswordEncoder encoder, PasswordHasher passwords, JwtEncoder jwt,
+            AuthProperties props, Clock clock) {
         this.db = db;
         this.tx = tx;
-        this.encoder = encoder;
+        this.passwords = passwords;
         this.jwt = jwt;
         this.props = props;
         this.clock = clock;
@@ -56,21 +57,22 @@ public class AuthService {
     }
 
     public Mono<Session> register(String email, String password) {
-        String hash = encoder.encode(password);
         UUID id = UUID.randomUUID();
-        return db.sql("INSERT INTO app_user (id, email, password_hash) VALUES (:i, :e, :h)")
-                .bind("i", id).bind("e", email.trim()).bind("h", hash).fetch().rowsUpdated()
+        return passwords.hash(password)
+                .flatMap(hash -> db.sql("INSERT INTO app_user (id, email, password_hash) VALUES (:i, :e, :h)")
+                        .bind("i", id).bind("e", email.trim()).bind("h", hash).fetch().rowsUpdated())
                 .onErrorMap(DataIntegrityViolationException.class, e -> new EmailTaken())
-                .then(startSession(id, email.trim(), UUID.randomUUID()));
+                .then(Mono.defer(() -> startSession(id, email.trim(), UUID.randomUUID())));
     }
 
     public Mono<Session> login(String email, String password) {
         return db.sql("SELECT id, email, password_hash FROM app_user WHERE lower(email) = lower(:e)").bind("e", email.trim())
                 .map(r -> new String[] {r.get("id", UUID.class).toString(), r.get("email", String.class), r.get("password_hash", String.class)}).one()
                 .switchIfEmpty(Mono.fromSupplier(() -> new String[] {null, null, dummyHash}))
-                .flatMap(u -> encoder.matches(password, u[2]) && u[0] != null
+                // the unknown address costs a hash too, so that timing does not tell which addresses exist
+                .flatMap(u -> passwords.matches(password, u[2]).flatMap(ok -> ok && u[0] != null
                         ? startSession(UUID.fromString(u[0]), u[1], UUID.randomUUID())
-                        : Mono.error(new BadCredentials()));
+                        : Mono.error(new BadCredentials())));
     }
 
     /** Rotation: the presented token is used up and a new one of the same family is issued. */

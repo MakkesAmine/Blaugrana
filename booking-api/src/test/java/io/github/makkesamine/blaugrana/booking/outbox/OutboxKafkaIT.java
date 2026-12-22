@@ -91,6 +91,22 @@ class OutboxKafkaIT extends FullInfraSupport {
         assertThat(events.get(0).eventId()).isPositive();
     }
 
+    /** A backlog larger than a batch: the sends are in flight together, yet one order's events stay in order. */
+    @Test
+    void aBacklogIsPublishedInBatchesAndInOrder() {
+        UUID order = UUID.randomUUID();
+        String payload = new OrderEvent(0, "order.created", order, MATCH, UUID.randomUUID(), List.of(1), 100).toJson();
+        db.sql("INSERT INTO outbox (aggregate, aggregate_id, type, payload) SELECT 'order', :a, 'order.created', CAST(:p AS jsonb)"
+                        + " FROM generate_series(1, 450)")
+                .bind("a", order.toString()).bind("p", payload).fetch().rowsUpdated().block();
+        int batches = 0;
+        while (relay.publishBatch().block() > 0) batches++;
+        assertThat(batches).isEqualTo(3);
+        assertThat(unpublished(order)).isZero();
+        List<Long> ids = read("order.created", order, Duration.ofSeconds(6)).stream().map(OrderEvent::eventId).toList();
+        assertThat(ids).hasSize(450).isSorted();
+    }
+
     /** Kafka stops while an order is created: the event waits in the database and is delivered once, afterwards. */
     @Test
     void noEventIsLostWhenKafkaIsDownAndNoneIsDuplicated() {

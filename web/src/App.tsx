@@ -37,14 +37,19 @@ function Header() {
             <Link to="/rewards" className="nav-btn" aria-current={current("rewards")}>Rewards</Link>
             {user.role !== "USER" && <Link to="/gate" className="nav-btn" aria-current={current("gate")}>Gate</Link>}
             {user.role === "ADMIN" && <Link to="/admin" className="nav-btn" aria-current={current("admin")}>Admin</Link>}
-            <Link to="/account" className="culer" aria-current={current("account")}>
-              <i aria-hidden="true">{user.email.charAt(0).toUpperCase()}</i>
-              <span><b>Hola, culer</b><small>{user.email}</small></span>
-            </Link>
-            <button className="logout" onClick={() => api.logout()}>Log out</button>
           </>
         )}
       </nav>
+      {/* beside the brand on a phone, so that signing in does not make the header taller */}
+      {ready && user && (
+        <div className="account">
+          <Link to="/account" className="culer" aria-current={current("account")}>
+            <i aria-hidden="true">{user.email.charAt(0).toUpperCase()}</i>
+            <span><b>Hola, culer</b><small>{user.email}</small></span>
+          </Link>
+          <button className="logout" onClick={() => api.logout()}>Log out</button>
+        </div>
+      )}
     </header>
   );
 }

@@ -1,7 +1,8 @@
-// Shared by the k6 scenarios. Run against a throw-away stack only (see loadtest/README.md).
+// Shared by the k6 scenarios. Run against a throw-away stack only (see the README).
 import http from "k6/http";
 import { check } from "k6";
 import { Counter, Trend } from "k6/metrics";
+import { randomBytes } from "k6/crypto";
 
 export const BASE = __ENV.BASE_URL || "http://127.0.0.1:8080";
 export const held = new Counter("seats_held");
@@ -11,17 +12,16 @@ export const unexpected = new Counter("unexpected_answers");
 export const holdTime = new Trend("hold_duration", true);
 export const orderTime = new Trend("order_duration", true);
 
-// throw-away accounts of the load test; the password protects nothing
-const PASSWORD = `load-${"test".repeat(3)}`;
-
 /** Accounts are created once, before the clock starts, and their tokens shared by the virtual users. */
 export function createUsers(count) {
   const run = Date.now();
+  // drawn for this run and never written anywhere: only the tokens are used afterwards
+  const password = Array.from(new Uint8Array(randomBytes(18)), (b) => b.toString(16).padStart(2, "0")).join("");
   const tokens = [];
   for (let i = 0; i < count; i += 20) {
     const batch = [];
     for (let j = i; j < Math.min(i + 20, count); j++) {
-      batch.push(["POST", `${BASE}/api/auth/register`, JSON.stringify({ email: `load-${run}-${j}@example.com`, password: PASSWORD }),
+      batch.push(["POST", `${BASE}/api/auth/register`, JSON.stringify({ email: `load-${run}-${j}@example.com`, password }),
         { headers: { "Content-Type": "application/json" } }]);
     }
     for (const r of http.batch(batch)) {

@@ -159,7 +159,7 @@ export function Tickets() {
       {past.length > 0 && (
         <p><button onClick={() => setShowPast((v) => !v)} aria-expanded={showPast}>{showPast ? "Hide past matches" : `Show ${past.length} past ${past.length === 1 ? "match" : "matches"}`}</button></p>
       )}
-      <OrderHistory key={version} onChange={() => setVersion((v) => v + 1)} />
+      {tickets && <OrderHistory key={version} onChange={() => setVersion((v) => v + 1)} />}
       {big && <BigQr token={big.token} label={big.label} onClose={() => setBig(null)} />}
     </>
   );

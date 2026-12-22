@@ -6,6 +6,7 @@ credentials:
   webhook: ""
   qrPrivate: ""
   qrPublic: ""
+  grafana: ""
 
 images:
   bookingApi: blaugrana/booking-api:0.1.0
@@ -15,6 +16,13 @@ images:
   postgres: postgres:18.7
   redis: redis:8.8.6
   kafka: apache/kafka:4.4.0
+  prometheus: prom/prometheus:v3.17.0
+  grafana: grafana/grafana:13.3.3
+
+# Prometheus and Grafana beside the application; needs credentials.grafana
+monitoring:
+  enabled: true
+  dashboard: ""
 
 replicas:
   bookingApi: 2

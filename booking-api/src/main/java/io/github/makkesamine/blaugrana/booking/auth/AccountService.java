@@ -8,7 +8,6 @@ import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.UUID;
 import org.springframework.r2dbc.core.DatabaseClient;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Flux;
@@ -24,14 +23,14 @@ public class AccountService {
 
     private final DatabaseClient db;
     private final TransactionalOperator tx;
-    private final PasswordEncoder encoder;
+    private final PasswordHasher passwords;
     private final CancellationService cancellation;
     private final Clock clock;
 
-    public AccountService(DatabaseClient db, TransactionalOperator tx, PasswordEncoder encoder, CancellationService cancellation, Clock clock) {
+    public AccountService(DatabaseClient db, TransactionalOperator tx, PasswordHasher passwords, CancellationService cancellation, Clock clock) {
         this.db = db;
         this.tx = tx;
-        this.encoder = encoder;
+        this.passwords = passwords;
         this.cancellation = cancellation;
         this.clock = clock;
     }
@@ -59,7 +58,10 @@ public class AccountService {
 
     /** Uses the token once, changes the password and ends every session of the account. */
     public Mono<Void> reset(String token, String password) {
-        String hash = encoder.encode(password);
+        return passwords.hash(password).flatMap(hash -> replace(token, hash));
+    }
+
+    private Mono<Void> replace(String token, String hash) {
         Mono<Void> work = db.sql("UPDATE password_reset SET used_at = now() WHERE token_hash = :h AND used_at IS NULL AND expires_at > :now"
                         + " RETURNING user_id")
                 .bind("h", AuthService.hash(token)).bind("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
@@ -81,17 +83,17 @@ public class AccountService {
     public Mono<Void> delete(UUID user, String password) {
         Mono<Void> check = db.sql("SELECT password_hash FROM app_user WHERE id = :u AND deleted_at IS NULL").bind("u", user)
                 .map(r -> r.get("password_hash", String.class)).one()
-                .filter(h -> encoder.matches(password, h))
+                .filterWhen(h -> passwords.matches(password, h))
                 .switchIfEmpty(Mono.error(new AuthService.BadCredentials())).then();
         Mono<Void> cancel = db.sql("SELECT o.id FROM orders o JOIN match m ON m.id = o.match_id WHERE o.user_id = :u"
                         + " AND (o.status = 'CREATED' OR (o.status = 'PAID' AND m.kickoff > now()"
                         + " AND NOT EXISTS (SELECT 1 FROM ticket t WHERE t.order_id = o.id AND t.status = 'USED')))")
                 .bind("u", user).map(r -> r.get("id", UUID.class)).all()
                 .concatMap(id -> cancellation.cancel(user, id, CancellationService.Why.ACCOUNT_CLOSED)).then();
-        return check.then(cancel).then(tx.transactional(anonymise(user)));
+        return check.then(cancel).then(passwords.hash(random())).flatMap(unusable -> tx.transactional(anonymise(user, unusable)));
     }
 
-    private Mono<Void> anonymise(UUID user) {
+    private Mono<Void> anonymise(UUID user, String unusable) {
         String placeholder = "deleted-" + user + "@example.com";
         return Flux.concat(
                 run("UPDATE test_mail SET to_email = 'deleted@example.com', body = '' WHERE to_email = (SELECT email FROM app_user WHERE id = :u)", user),
@@ -100,7 +102,7 @@ public class AccountService {
                 run("UPDATE season_pass SET status = 'CANCELED' WHERE user_id = :u AND status IN ('PENDING', 'ACTIVE')", user),
                 run("DELETE FROM refresh_token WHERE user_id = :u", user),
                 db.sql("UPDATE app_user SET email = :e, password_hash = :p, role = 'USER', deleted_at = now() WHERE id = :u")
-                        .bind("e", placeholder).bind("p", encoder.encode(random())).bind("u", user).fetch().rowsUpdated())
+                        .bind("e", placeholder).bind("p", unusable).bind("u", user).fetch().rowsUpdated())
                 .then();
     }
 
