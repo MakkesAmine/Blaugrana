@@ -1,5 +1,7 @@
 # Blaugrana: stadium ticketing with a 3D seat map
 
+https://github.com/user-attachments/assets/8adc1568-d54b-48cc-ac65-64d5ed6efb4a
+
 Choose a seat among 104,123 in a 3D reconstruction of a three-tier stadium, hold it, pay (simulated) and get a signed QR ticket that opens a gate once.
 
 > Unofficial personal project, not affiliated with FC Barcelona, any club or any competition. Fixtures can be loaded from the public 2026-27 calendar; prices, supporters and sales are synthetic. The stadium is an estimated reconstruction, not an official plan. Payment is simulated and no real e-mail is sent.
